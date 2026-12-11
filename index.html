@@ -800,7 +800,7 @@ function launchRecog(){
   r.interimResults = true;
   r.continuous = !!recogOpts.continuous;
   r.maxAlternatives = 1;
-  var gotFinal = false, started = false, lastInterim = "";
+  var gotFinal = false, started = false, lastInterim = "", lastFinalDelivered = "";
   /* 点了麦克风却迟迟不启动（无 onstart 也无报错）时，别让用户干等 */
   var watchdog = setTimeout(function(){
     if (started || recog !== r || !recogOpts) return;
@@ -812,10 +812,15 @@ function launchRecog(){
     }
   }, 3500);
   r.onstart = function(){
+    if (recog !== r) return; /* 已被新一轮识别取代，旧实例的事件一律忽略 */
     started = true; clearTimeout(watchdog);
     if (recogOpts.onState) recogOpts.onState("listening");
   };
   r.onresult = function(ev){
+    /* 停掉识别去朗读时，浏览器常把同一句的最终结果再补送一遍；
+       那时 recog 已被置空/换成新实例，这种过期结果必须忽略，
+       不然一句话会出现两个一模一样气泡。 */
+    if (recog !== r) return;
     netErrCount = 0;
     var interim = "", finalText = "";
     for (var i = ev.resultIndex; i < ev.results.length; i++){
@@ -823,13 +828,26 @@ function launchRecog(){
       if (res.isFinal) finalText += res[0].transcript;
       else interim += res[0].transcript;
     }
-    if (interim && recogOpts.onInterim) recogOpts.onInterim(interim);
-    if (finalText.trim()){
-      gotFinal = true; lastInterim = "";
-      if (recogOpts.onFinal) recogOpts.onFinal(finalText.trim());
-    } else if (interim) lastInterim = interim;
+    /* 与刚送出的最终结果一模一样的临时文字是回声，别再当新一句 */
+    if (interim && interim.trim() !== lastFinalDelivered && recogOpts.onInterim)
+      recogOpts.onInterim(interim);
+    var ft = finalText.trim();
+    if (ft){
+      lastInterim = "";
+      if (ft === lastFinalDelivered) return; /* 同一句最终结果重复送达 */
+      var deliver = ft;
+      /* iPhone 有时 resultIndex 不前进，把之前的最终结果又拼在前面重送，
+         只送新增的那截，别把说过的话再发一遍 */
+      if (lastFinalDelivered && ft.indexOf(lastFinalDelivered) === 0)
+        deliver = ft.slice(lastFinalDelivered.length).trim();
+      lastFinalDelivered = ft;
+      if (!deliver) return;
+      gotFinal = true;
+      if (recogOpts.onFinal) recogOpts.onFinal(deliver);
+    } else if (interim && interim.trim() !== lastFinalDelivered) lastInterim = interim;
   };
   r.onerror = function(ev){
+    if (recog !== r) return; /* 过期实例的报错别误杀正在跑的新一轮 */
     clearTimeout(watchdog);
     var err = ev.error || "";
     if (err === "not-allowed" || err === "service-not-allowed"){
@@ -857,7 +875,7 @@ function launchRecog(){
        已经识别出来了却不翻译、不朗读，就是卡在这里。结束时把最后的
        临时文字当成说完的一句送出去，自动翻译（勾了自动朗读还会朗读）。 */
     if (recogOpts.continuous){
-      if (lastInterim.trim() && recogOpts.onFinal){
+      if (lastInterim.trim() && lastInterim.trim() !== lastFinalDelivered && recogOpts.onFinal){
         var t = lastInterim.trim(); lastInterim = "";
         recogOpts.onFinal(t);
         if (recog && recog !== r) return; /* 上面已经切到新语言重新听了 */
@@ -869,7 +887,7 @@ function launchRecog(){
       restartTimer = setTimeout(launchRecog, 300);
     } else {
       recogWanted = false;
-      if (!gotFinal && lastInterim.trim() && recogOpts.onFinal){
+      if (!gotFinal && lastInterim.trim() && lastInterim.trim() !== lastFinalDelivered && recogOpts.onFinal){
         gotFinal = true;
         recogOpts.onFinal(lastInterim.trim());
       }
@@ -1312,10 +1330,20 @@ function flipBubble(b){
 /* 一句一句排队翻译+朗读：气泡立刻按说话顺序出现，
    翻译和朗读按顺序来，不会互相打断；识别 meanwhile 已经切到对方语言在听下一句 */
 var utteranceQueue = [], utteranceBusy = false;
-function processUtterance(text, forcedSide){
+var lastSpeechSubmit = { text:"", side:"", at:0 };
+function processUtterance(text, forcedSide, fromSpeech){
   text = (text || "").trim();
   if (!text) return;
   var side = forcedSide || detectSide(text);
+  /* 最后一道防线：语音识别偶尔会把同一句从两条路径各送一遍
+     （最终结果 + 结束时补送、或停识别时补送），4 秒内同文同边只收一次。
+     打字发送不走这里，想连发两遍一样的打字不受影响。 */
+  if (fromSpeech){
+    var now = Date.now();
+    if (text === lastSpeechSubmit.text && side === lastSpeechSubmit.side &&
+        now - lastSpeechSubmit.at < 4000) return;
+    lastSpeechSubmit = { text:text, side:side, at:now };
+  }
   var b = addBubble(side, text);
   conv.listenLang = b.to;
   conv.forcedNextSide = null;
@@ -1405,7 +1433,7 @@ function startContinuous(){
     onFinal: function(t){
       clearInterim();
       /* 用户点按钮指定过下一句是谁说的，就按指定的来，不再靠文字猜 */
-      processUtterance(t, conv.forcedNextSide);
+      processUtterance(t, conv.forcedNextSide, true);
     },
     onState: function(state){
       if (state === "listening"){ convStatus(listeningStatus()); setConvUI(); }
@@ -1447,7 +1475,7 @@ $("listenBtn").addEventListener("click", function(){
     /* 停止时若有一句已经识别出文字、还没送出去，照样翻译朗读 */
     var pending = convInterimText.trim(), pendingSide = conv.forcedNextSide;
     stopConversation(); toast("已停止监听");
-    if (pending) processUtterance(pending, pendingSide);
+    if (pending) processUtterance(pending, pendingSide, true);
     return;
   }
   if (!SR){ showBanner(micUnsupportedMsg(), true); focusDictate($("typeInput")); return; }
@@ -1476,7 +1504,7 @@ function turnListen(side){
   if (conv.turnSide === side){
     var pending = convInterimText.trim();
     stopConversation();
-    if (pending) processUtterance(pending, side);
+    if (pending) processUtterance(pending, side, true);
     return;
   }
   if (!SR){ showBanner(micUnsupportedMsg(), true); focusDictate($("typeInput")); return; }
@@ -1492,7 +1520,7 @@ function turnListen(side){
     onFinal: function(t){
       clearInterim();
       conv.turnSide = null; setConvUI();
-      processUtterance(t, side);
+      processUtterance(t, side, true);
     },
     onState: function(state){
       if (state === "listening") convStatus("在听" + (side === "A" ? "你" : "对方") + "说" + langOf(convLang(side)).label + "…");
@@ -1529,6 +1557,7 @@ function clearInterim(){
 
 $("clearChat").addEventListener("click", function(){
   convEntries = [];
+  lastSpeechSubmit = { text:"", side:"", at:0 };
   $("chat").innerHTML = '<div class="emptychat" id="emptyChat"><span class="big">💬</span>还没有对话。<br>点下面的「持续监听」，然后随便谁先开口说话。<br>你的话在左边，对方的话在右边。</div>';
   interimEl = null; convStatus("");
 });
