@@ -132,13 +132,18 @@
   .emptychat{color:var(--muted);text-align:center;padding:34px 18px;font-size:15px;line-height:1.8}
   .emptychat .big{font-size:34px;display:block;margin-bottom:6px}
   .row{display:flex;flex-direction:column;max-width:88%}
-  .row.me{align-self:flex-end;align-items:flex-end}
-  .row.them{align-self:flex-start;align-items:flex-start}
+  /* 我说的在左边，对方说的在右边 */
+  .row.me{align-self:flex-start;align-items:flex-start}
+  .row.them{align-self:flex-end;align-items:flex-end}
   .row .side{font-size:12px;color:var(--muted);margin:0 6px 4px;font-weight:600}
   .bubble{border-radius:20px;padding:13px 16px;box-shadow:var(--shadow);border:1px solid var(--line)}
-  .row.me .bubble{background:var(--bubble-me);color:var(--bubble-me-ink);border-color:transparent;border-bottom-right-radius:6px}
-  .row.them .bubble{background:var(--bubble-them);border-bottom-left-radius:6px}
-  .bubble .orig{font-size:15px;line-height:1.55;opacity:.82;word-break:break-word}
+  .row.me .bubble{background:var(--bubble-me);color:var(--bubble-me-ink);border-color:transparent;border-bottom-left-radius:6px}
+  .row.them .bubble{background:var(--bubble-them);border-bottom-right-radius:6px}
+  .bubble .orig{font-size:15px;line-height:1.55;opacity:.82;word-break:break-word;cursor:pointer}
+  .bubble .editbox{
+    width:100%;min-height:64px;font-size:16px;line-height:1.5;border:1px solid var(--line);
+    border-radius:12px;padding:9px 11px;background:var(--card);color:var(--ink);resize:vertical;opacity:1;
+  }
   .bubble .trans{font-size:21px;line-height:1.5;font-weight:650;margin-top:7px;word-break:break-word;cursor:pointer}
   .bubble .trans.waiting{font-size:15px;font-weight:400;opacity:.75}
   .bubble .acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
@@ -149,9 +154,11 @@
   .row.me .bubble .acts button{background:rgba(255,255,255,.2)}
   .bubble .acts button.playing{background:var(--green);color:#fff}
   .interim{
-    align-self:center;background:var(--card2);border:1px dashed var(--line);color:var(--muted);
-    border-radius:999px;padding:8px 16px;font-size:15px;max-width:92%;text-align:center;word-break:break-word;
+    background:var(--card2);border:1px dashed var(--line);color:var(--muted);
+    border-radius:18px;padding:9px 15px;font-size:15px;max-width:88%;word-break:break-word;
   }
+  .interim.me{align-self:flex-start}
+  .interim.them{align-self:flex-end}
   .status{text-align:center;color:var(--muted);font-size:13px;min-height:20px;margin:8px 0 0}
   .status.err{color:var(--coral)}
 
@@ -301,14 +308,16 @@
     </div>
 
     <div class="convnote">
-      把手机放在两人中间，点中间的<b>「持续监听」</b>：谁说话就自动判断是哪种语言，翻成对方的语言并朗读出来。
-      想更准，也可以轮到谁说话就点谁那边的按钮。
+      <b>你说的在左边（蓝色），对方说的在右边。</b>把手机放在两人中间，点中间的<b>「持续监听」</b>后就不用再按按钮：
+      一人说完一句停一下，自动翻译、朗读给对方听，并切到对方的语言听下一句，有来有回。
+      中英文混着说也可以，会按中文识别、一起翻译。认错边了点气泡里的「换边」，听错字了点「改文字」；
+      也可以点下方「我说 / 对方说」指定下一句是谁说的。
     </div>
 
     <div class="chat" id="chat">
       <div class="emptychat" id="emptyChat">
         <span class="big">💬</span>
-        还没有对话。<br>点下面的「持续监听」，然后随便谁先开口说话。
+        还没有对话。<br>点下面的「持续监听」，然后随便谁先开口说话。<br>你的话在左边，对方的话在右边。
       </div>
     </div>
     <p class="status" id="convStatus" aria-live="polite"></p>
@@ -490,7 +499,10 @@ function speak(text, code, btn, onDone){
   if (speakingBtn) speakingBtn.classList.remove("playing");
   speakingBtn = btn || null;
   if (btn) btn.classList.add("playing");
+  var doneCalled = false;
   var done = function(){
+    if (doneCalled) return;
+    doneCalled = true;
     if (btn) btn.classList.remove("playing");
     if (speakingBtn === btn) speakingBtn = null;
     if (onDone) onDone();
@@ -663,7 +675,7 @@ function setMode(m){
   $("paneConv").classList.toggle("hidden", m !== "conv");
   $("tagline").textContent = m === "single"
     ? "说一句、打一句，马上翻译并朗读出来。点译文旁的「大字」可以举给对方看。"
-    : "两个人轮流说话，自动判断语言、翻译并朗读给对方听。";
+    : "你说的在左边、对方说的在右边，轮流说话自动翻译并朗读给对方听。";
   if (m === "single") stopConversation();
   else stopSingleMic();
 }
@@ -828,8 +840,20 @@ var conv = {
   listenLang: "zh-CN",    /* 当前识别语言（预期下一位说话者） */
   turnSide: null,         /* 单句模式下正在听哪边 'A'/'B' */
   speaking: false,        /* 正在朗读译文，暂停识别防回声 */
-  busy: false
+  forcedNextSide: null    /* 用户点按钮指定的下一句说话者 'A'/'B' */
 };
+function otherSide(side){ return side === "A" ? "B" : "A"; }
+function expectedSide(){
+  if (conv.forcedNextSide) return conv.forcedNextSide;
+  if (conv.turnSide) return conv.turnSide;
+  if (convLang("A") === convLang("B")) return "A";
+  return conv.listenLang === convLang("A") ? "A" : "B";
+}
+function listeningStatus(){
+  var s = expectedSide();
+  return "在听…下一句按" + langOf(convLang(s)).label + "识别（" +
+         (s === "A" ? "你说" : "对方说") + "），说完停一下就翻译";
+}
 function convLang(side){ return side === "A" ? $("langA").value : $("langB").value; }
 function syncConvLabels(){
   $("turnALabel").textContent = langOf($("langA").value).label;
@@ -850,8 +874,17 @@ function convStatus(msg, isErr){
 function setConvUI(){
   $("listenBtn").classList.toggle("on", conv.continuous);
   $("listenBtn").firstChild.textContent = conv.continuous ? "停止监听" : "持续监听";
-  $("turnA").classList.toggle("rec", conv.turnSide === "A" || (conv.continuous && conv.listenLang === convLang("A") && convLang("A") !== convLang("B")));
-  $("turnB").classList.toggle("rec", conv.turnSide === "B" || (conv.continuous && conv.listenLang === convLang("B") && convLang("A") !== convLang("B")));
+  $("listenBtn").querySelector("small").textContent =
+    conv.continuous ? "自动轮流听 · 点一下停止" : "自动轮流听";
+  var exp = conv.continuous ? expectedSide() : null;
+  $("turnA").classList.toggle("rec", conv.turnSide === "A" || exp === "A");
+  $("turnB").classList.toggle("rec", conv.turnSide === "B" || exp === "B");
+  $("turnA").querySelector("small").textContent = conv.continuous
+    ? (exp === "A" ? "正在听你说" : "点一下，下一句是我说")
+    : "点一下，只听这一句";
+  $("turnB").querySelector("small").textContent = conv.continuous
+    ? (exp === "B" ? "正在听对方说" : "点一下，下一句是对方说")
+    : "点一下，只听这一句";
 }
 
 /* --- which language was that? --- */
@@ -888,6 +921,16 @@ function detectSide(text){
              hasCyr ? "cyrillic" : hasThai ? "thai" : hasArab ? "arabic" : "latin";
   /* Japanese text often mixes kanji + kana; kana wins. Pure kanji between zh/ja is ambiguous. */
   var sa = scriptOf(a), sb = scriptOf(b);
+  /* 中英文混着说：汉字占主导算中文句（英文词一起翻），字母占主导算英文句，
+     不相上下时看当前正按哪种语言在听——混说的人多半就是这一边 */
+  if (hasHan && ((sa === "han" && sb === "latin") || (sa === "latin" && sb === "han"))){
+    var hanCount = (text.match(/[一-鿿]/g) || []).length;
+    var latinWords = (text.match(/[A-Za-z]+/g) || []).length;
+    if (latinWords === 0) return sa === "han" ? "A" : "B";
+    if (hanCount >= 4 && hanCount >= latinWords) return sa === "han" ? "A" : "B";
+    if (latinWords >= 4 && hanCount <= 2) return sa === "latin" ? "A" : "B";
+    return expectedSide();
+  }
   if (seen === "han" && ((sa === "han" && sb === "kana") || (sa === "kana" && sb === "han"))){
     return sa === "han" ? "A" : "B"; /* no kana => treat as Chinese */
   }
@@ -907,31 +950,36 @@ function detectSide(text){
   return conv.listenLang === a ? "A" : "B";
 }
 
-/* --- chat bubbles --- */
+/* --- chat bubbles：我说的在左边（A），对方说的在右边（B） --- */
+function bubbleWho(b){
+  return (b.side === "A" ? "我 · " : "对方 · ") + langOf(b.from).label +
+         " → " + langOf(b.to).label;
+}
 function addBubble(side, original){
   var empty = $("emptyChat"); if (empty) empty.remove();
-  var from = convLang(side), to = convLang(side === "A" ? "B" : "A");
   var row = document.createElement("div");
   row.className = "row " + (side === "A" ? "me" : "them");
-  var who = document.createElement("div");
-  who.className = "side";
-  who.textContent = (side === "A" ? "我 · " : "对方 · ") + langOf(from).label +
-                    " → " + langOf(to).label;
+  var who = document.createElement("div"); who.className = "side";
   var bubble = document.createElement("div"); bubble.className = "bubble";
-  var orig = document.createElement("div"); orig.className = "orig"; orig.textContent = original;
+  var orig = document.createElement("div"); orig.className = "orig";
+  orig.textContent = original; orig.title = "点一下改文字";
   var trans = document.createElement("div"); trans.className = "trans waiting"; trans.textContent = "翻译中…";
   var acts = document.createElement("div"); acts.className = "acts";
   bubble.appendChild(orig); bubble.appendChild(trans); bubble.appendChild(acts);
   row.appendChild(who); row.appendChild(bubble);
-  $("chat").appendChild(row);
+  /* 正在听的下一句（interim）始终排在最后 */
+  if (interimEl && interimEl.parentNode === $("chat")) $("chat").insertBefore(row, interimEl);
+  else $("chat").appendChild(row);
+  var b = { row:row, who:who, orig:orig, trans:trans, acts:acts, side:side,
+            original:original, translated:"", done:false, editing:false, seq:0,
+            from:convLang(side), to:convLang(otherSide(side)) };
+  who.textContent = bubbleWho(b);
+  orig.onclick = function(){ editBubble(b); };
   row.scrollIntoView({ behavior: "smooth", block: "end" });
-  return { row:row, trans:trans, acts:acts, from:from, to:to };
+  return b;
 }
-function finishBubble(b, original, translated){
-  b.trans.classList.remove("waiting");
-  b.trans.textContent = translated;
-  b.trans.title = "点一下大字展示";
-  b.trans.addEventListener("click", function(){ showBig(translated, b.to); });
+function bubbleActs(b){
+  b.acts.innerHTML = "";
   var mk = function(label, fn){
     var btn = document.createElement("button");
     btn.textContent = label;
@@ -939,42 +987,144 @@ function finishBubble(b, original, translated){
     b.acts.appendChild(btn);
     return btn;
   };
-  var speakTransBtn = mk("🔊 朗读译文", function(btn){ speak(translated, b.to, btn); });
-  mk("🔊 原文", function(btn){ speak(original, b.from, btn); });
-  mk("复制译文", function(){ copyText(translated); });
-  b.row.scrollIntoView({ behavior: "smooth", block: "end" });
+  var speakTransBtn = mk("🔊 朗读译文", function(btn){ speak(b.translated, b.to, btn); });
+  mk("🔊 原文", function(btn){ speak(b.original, b.from, btn); });
+  mk("✏️ 改文字", function(){ editBubble(b); });
+  mk("⇄ 换边", function(){ flipBubble(b); });
+  mk("复制译文", function(){ if (b.translated) copyText(b.translated); else toast("还没有译文"); });
   return speakTransBtn;
 }
+function finishBubble(b, translated){
+  b.translated = translated;
+  b.done = true;
+  b.trans.classList.remove("waiting");
+  b.trans.textContent = translated;
+  b.trans.title = "点一下大字展示";
+  b.trans.onclick = function(){ if (b.translated) showBig(b.translated, b.to); };
+  var btn = bubbleActs(b);
+  b.row.scrollIntoView({ behavior: "smooth", block: "end" });
+  return btn;
+}
+function retranslateBubble(b){
+  var seq = ++b.seq;
+  b.done = false;
+  b.trans.classList.add("waiting");
+  b.trans.textContent = "翻译中…";
+  b.acts.innerHTML = "";
+  translate(b.original, b.from, b.to).then(function(r){
+    if (seq === b.seq) finishBubble(b, r.text);
+  }, function(){
+    if (seq !== b.seq) return;
+    finishBubble(b, "");
+    b.trans.textContent = "（翻译失败，检查网络后点「改文字」确认重发）";
+  });
+}
+/* 听错字了：改原文，改完重新翻译（不自动朗读，点「朗读译文」即可） */
+function editBubble(b){
+  if (b.editing) return;
+  if (!b.done){ toast("等这一句翻译完再改"); return; }
+  b.editing = true;
+  var ta = document.createElement("textarea");
+  ta.className = "editbox"; ta.value = b.original; ta.rows = 2;
+  b.orig.textContent = "";
+  b.orig.appendChild(ta);
+  b.acts.innerHTML = "";
+  var mk = function(label, fn){
+    var btn = document.createElement("button");
+    btn.textContent = label;
+    btn.addEventListener("click", fn);
+    b.acts.appendChild(btn);
+  };
+  mk("改好了，重新翻译", function(){
+    var v = ta.value.trim();
+    if (!v){ toast("文字不能为空"); return; }
+    b.editing = false;
+    b.original = v;
+    b.orig.textContent = v;
+    retranslateBubble(b);
+  });
+  mk("取消", function(){
+    b.editing = false;
+    b.orig.textContent = b.original;
+    bubbleActs(b);
+  });
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+/* 认错边了：整句挪到另一边，按反方向重新翻译 */
+function flipBubble(b){
+  if (b.editing) return;
+  if (!b.done){ toast("等这一句翻译完再换边"); return; }
+  b.side = otherSide(b.side);
+  b.from = convLang(b.side);
+  b.to = convLang(otherSide(b.side));
+  b.row.className = "row " + (b.side === "A" ? "me" : "them");
+  b.who.textContent = bubbleWho(b);
+  /* 换的是最后一句时，下一句的预期语言也跟着纠正回来 */
+  var rows = $("chat").querySelectorAll(".row");
+  if (conv.continuous && rows.length && rows[rows.length - 1] === b.row){
+    conv.listenLang = b.to;
+    conv.forcedNextSide = null;
+    if (!conv.speaking) restartContinuousWithLang();
+    setConvUI();
+  }
+  retranslateBubble(b);
+  b.row.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+/* 一句一句排队翻译+朗读：气泡立刻按说话顺序出现，
+   翻译和朗读按顺序来，不会互相打断；识别 meanwhile 已经切到对方语言在听下一句 */
+var utteranceQueue = [], utteranceBusy = false;
 function processUtterance(text, forcedSide){
   text = (text || "").trim();
   if (!text) return;
   var side = forcedSide || detectSide(text);
   var b = addBubble(side, text);
+  /* 说完一句立刻切到对方的语言听下一句，不等翻译和朗读 */
+  conv.listenLang = b.to;
+  conv.forcedNextSide = null;
+  if (conv.continuous && !conv.speaking) restartContinuousWithLang();
+  setConvUI();
+  utteranceQueue.push(b);
+  pumpUtterances();
+}
+function pumpUtterances(){
+  if (utteranceBusy) return;
+  var b = utteranceQueue.shift();
+  if (!b) return;
+  utteranceBusy = true;
+  var seq = ++b.seq;
   convStatus("翻译中…");
-  translate(text, b.from, b.to).then(function(r){
-    var btn = finishBubble(b, text, r.text);
-    /* expect the reply in the other language next */
-    conv.listenLang = b.to;
+  translate(b.original, b.from, b.to).then(function(r){
+    if (seq !== b.seq){ utteranceBusy = false; pumpUtterances(); return; }
+    var btn = finishBubble(b, r.text);
     if ($("autoSpeakConv").checked && r.text){
       conv.speaking = true;
       convStatus("朗读译文给对方听…");
+      /* 朗读时暂停识别，免得把译文自己听进去；读完按当前预期语言恢复 */
       if (conv.continuous) stopRecogKeepWanted();
       speak(r.text, b.to, btn, function(){
         conv.speaking = false;
+        utteranceBusy = false;
         if (conv.continuous) startContinuous();
         else convStatus("");
         setConvUI();
+        pumpUtterances();
       });
     } else {
-      convStatus(conv.continuous ? "在听…谁说话都可以" : "");
-      if (conv.continuous) restartContinuousWithLang();
+      utteranceBusy = false;
+      convStatus(conv.continuous ? listeningStatus() : "");
+      pumpUtterances();
     }
     setConvUI();
   }, function(){
-    b.trans.classList.remove("waiting");
-    b.trans.textContent = "（翻译失败，检查网络后重说一次）";
-    convStatus("翻译失败，检查一下网络", true);
-    if (conv.continuous) restartContinuousWithLang();
+    if (seq === b.seq){
+      finishBubble(b, "");
+      b.trans.textContent = "（翻译失败，检查网络后点「改文字」确认重发）";
+      convStatus("翻译失败，检查一下网络", true);
+    }
+    utteranceBusy = false;
+    pumpUtterances();
   });
 }
 
@@ -990,16 +1140,20 @@ function startContinuous(){
   var ok = startRecog({
     lang: conv.listenLang, continuous: true,
     onInterim: function(t){ showInterim(t); },
-    onFinal: function(t){ clearInterim(); processUtterance(t, null); },
+    onFinal: function(t){
+      clearInterim();
+      /* 用户点按钮指定过下一句是谁说的，就按指定的来，不再靠文字猜 */
+      processUtterance(t, conv.forcedNextSide);
+    },
     onState: function(state){
-      if (state === "listening"){ convStatus("在听…谁说话都可以（当前按" + langOf(conv.listenLang).label + "识别）"); setConvUI(); }
+      if (state === "listening"){ convStatus(listeningStatus()); setConvUI(); }
       else if (state === "denied"){
-        conv.continuous = false; setConvUI(); convStatus("");
+        conv.continuous = false; conv.forcedNextSide = null; setConvUI(); convStatus("");
         showBanner(micDeniedMsg(), true);
       } else if (state === "network"){
         convStatus("语音识别连接不稳定，正在重试…", true);
       } else if (state === "network-stop" || state === "timeout"){
-        conv.continuous = false; setConvUI(); convStatus("");
+        conv.continuous = false; conv.forcedNextSide = null; setConvUI(); convStatus("");
         showBanner(state === "timeout"
           ? "麦克风没能启动起来，可能是浏览器不支持或权限被拦住了。可以用下面输入框的键盘语音：点输入框，再点键盘上的 🎤 说话，说完点「我发」或「对方发」。"
           : micNetworkMsg() + "对话模式里也可以用下面输入框的键盘语音：点输入框，再点键盘上的 🎤 说话，说完点「我发」或「对方发」。", true);
@@ -1015,12 +1169,14 @@ function restartContinuousWithLang(){
 function restartConvIfListening(){
   if (conv.continuous && !conv.speaking){
     conv.listenLang = convLang("A");
+    conv.forcedNextSide = null;
     startContinuous();
   }
   setConvUI();
 }
 function stopConversation(){
   conv.continuous = false; conv.turnSide = null; conv.speaking = false;
+  conv.forcedNextSide = null;
   stopRecog(); clearInterim(); convStatus(""); setConvUI();
 }
 $("listenBtn").addEventListener("click", function(){
@@ -1029,11 +1185,24 @@ $("listenBtn").addEventListener("click", function(){
   hideBanner();
   conv.continuous = true;
   conv.listenLang = convLang("A");
+  conv.forcedNextSide = null;
   setConvUI();
   convStatus("正在打开麦克风…");
   startContinuous();
 });
 function turnListen(side){
+  /* 持续监听中点「我说/对方说」：不打断监听，只指定下一句是谁说的，
+     并立刻切到那种语言识别（顺序乱了、连说两句时用这个纠正） */
+  if (conv.continuous){
+    conv.forcedNextSide = side;
+    conv.listenLang = convLang(side);
+    setConvUI();
+    if (!conv.speaking) startContinuous();
+    else convStatus("朗读完就按" + langOf(convLang(side)).label + "听下一句（" +
+                    (side === "A" ? "你说" : "对方说") + "）");
+    toast(side === "A" ? "下一句按你说的听" : "下一句按对方说的听");
+    return;
+  }
   if (conv.turnSide === side){ stopConversation(); return; }
   if (!SR){ showBanner(micUnsupportedMsg(), true); focusDictate($("typeInput")); return; }
   hideBanner();
@@ -1066,18 +1235,21 @@ $("turnB").addEventListener("click", function(){ turnListen("B"); });
 
 var interimEl = null;
 function showInterim(t){
+  var empty = $("emptyChat"); if (empty) empty.remove();
   if (!interimEl){
     interimEl = document.createElement("div");
-    interimEl.className = "interim";
     $("chat").appendChild(interimEl);
   }
-  interimEl.textContent = "🎙 " + t;
+  /* 正在听谁说话，临时气泡就靠哪边：我靠左、对方靠右 */
+  var s = expectedSide();
+  interimEl.className = "interim " + (s === "A" ? "me" : "them");
+  interimEl.textContent = "🎙 " + (s === "A" ? "我：" : "对方：") + t;
   interimEl.scrollIntoView({ block: "end" });
 }
 function clearInterim(){ if (interimEl){ interimEl.remove(); interimEl = null; } }
 
 $("clearChat").addEventListener("click", function(){
-  $("chat").innerHTML = '<div class="emptychat" id="emptyChat"><span class="big">💬</span>还没有对话。<br>点下面的「持续监听」，然后随便谁先开口说话。</div>';
+  $("chat").innerHTML = '<div class="emptychat" id="emptyChat"><span class="big">💬</span>还没有对话。<br>点下面的「持续监听」，然后随便谁先开口说话。<br>你的话在左边，对方的话在右边。</div>';
   interimEl = null; convStatus("");
 });
 function sendTyped(side){
