@@ -98,6 +98,9 @@
   }
   .speakbtn:disabled{opacity:.4;cursor:default}
   .speakbtn.playing{background:var(--green);color:#fff}
+  .speakbtn.paused{background:#b97a0c;color:#fff}
+  .tool.playing{background:var(--green);color:#fff;border-color:transparent}
+  .tool.paused{background:#b97a0c;color:#fff;border-color:transparent}
 
   .opts{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 4px 0;align-items:center}
   .opt{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);min-height:40px;cursor:pointer}
@@ -153,6 +156,7 @@
   }
   .row.me .bubble .acts button{background:rgba(255,255,255,.2)}
   .bubble .acts button.playing{background:var(--green);color:#fff}
+  .bubble .acts button.paused{background:#b97a0c;color:#fff}
   .interim{
     background:var(--card2);border:1px dashed var(--line);color:var(--muted);
     border-radius:18px;padding:9px 15px;font-size:15px;max-width:88%;word-break:break-word;
@@ -215,6 +219,28 @@
   .show .rowbtns{display:flex;gap:10px;justify-content:center;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
   .show .rowbtns button{border-radius:999px;padding:13px 26px;font-weight:700;font-size:16px;background:var(--card2);border:1px solid var(--line)}
   .show .rowbtns .spk{background:var(--blue);color:var(--blue-ink);border-color:transparent}
+  .show .rowbtns button.playing{background:var(--green);color:#fff;border-color:transparent}
+  .show .rowbtns button.paused{background:#b97a0c;color:#fff;border-color:transparent}
+
+  /* 朗读控制条：朗读时浮在下方，随时能暂停/继续/停止 */
+  .speechbar{
+    position:fixed;left:50%;z-index:70;display:none;gap:8px;align-items:center;
+    bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%);
+    background:var(--ink);color:var(--bg);border-radius:999px;padding:7px;
+    box-shadow:0 10px 30px rgba(10,25,45,.35);max-width:94vw;
+  }
+  body.conv-mode .speechbar{bottom:calc(172px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.show-open .speechbar{bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .speechbar.show{display:flex;animation:speechbar-in .25s ease}
+  @keyframes speechbar-in{from{transform:translateX(-50%) translateY(16px);opacity:0}
+                          to{transform:translateX(-50%) translateY(0);opacity:1}}
+  .speechbar button{border-radius:999px;font-weight:750;font-size:16px;min-height:48px;white-space:nowrap}
+  .speechbar button:active{transform:scale(.97)}
+  #speechPauseBtn{background:#b97a0c;color:#fff;padding:11px 22px}
+  .speechbar.paused #speechPauseBtn{background:var(--green)}
+  #speechStopBtn{background:rgba(127,150,180,.28);color:inherit;padding:11px 16px}
+  @media (prefers-reduced-motion: reduce){.speechbar.show{animation:none}}
 
   .toast{
     position:fixed;left:50%;bottom:calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
@@ -236,7 +262,7 @@
     <button id="tabSingle" class="on" role="tab" aria-selected="true">单句翻译</button>
     <button id="tabConv" role="tab" aria-selected="false">双向对话</button>
   </div>
-  <p class="tagline" id="tagline">说一句、打一句，马上翻译并朗读出来。点译文旁的「大字」可以举给对方看。</p>
+  <p class="tagline" id="tagline">说一句、打一句，马上翻译并朗读出来。朗读时点「暂停朗读」可以暂停、再点「继续朗读」接着读；点译文旁的「大字」可以举给对方看。</p>
 
   <div class="banner" id="banner"></div>
 
@@ -311,7 +337,7 @@
       <b>你说的在左边（蓝色），对方说的在右边。</b>把手机放在两人中间，点中间的<b>「持续监听」</b>后就不用再按按钮：
       一人说完一句停一下，自动翻译、朗读给对方听，并切到对方的语言听下一句，有来有回。
       中英文混着说也可以，会按中文识别、一起翻译。认错边了点气泡里的「换边」，听错字了点「改文字」；
-      也可以点下方「我说 / 对方说」指定下一句是谁说的。
+      也可以点下方「我说 / 对方说」指定下一句是谁说的。朗读译文时点「暂停朗读」可以暂停，再点「继续朗读」接着读。
     </div>
 
     <div class="chat" id="chat">
@@ -348,6 +374,10 @@
     <button class="spk" id="showSpeak">🔊 朗读</button>
     <button id="showClose">关闭</button>
   </div>
+</div>
+<div class="speechbar" id="speechBar" role="group" aria-label="朗读控制">
+  <button id="speechPauseBtn" aria-label="暂停朗读">⏸ 暂停朗读</button>
+  <button id="speechStopBtn" aria-label="停止朗读">⏹ 停止</button>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -485,34 +515,148 @@ var speechRate = 0.95, voices = [];
 function loadVoices(){ if (window.speechSynthesis) voices = speechSynthesis.getVoices() || []; }
 if (window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
 var speakingBtn = null;
-function speak(text, code, btn, onDone){
-  if (!text) { if (onDone) onDone(); return; }
-  if (!window.speechSynthesis){ toast("这个浏览器不支持朗读"); if (onDone) onDone(); return; }
-  speechSynthesis.cancel();
-  var u = new SpeechSynthesisUtterance(text);
-  var loc = langOf(code).tts;
+/* 朗读可暂停：把译文按句切开逐句读，暂停 = 停下当前这句，
+   继续 = 从这一句开头接着读。iPhone 上 speechSynthesis.pause()
+   基本不起作用，这样切句暂停在所有浏览器上都靠得住。 */
+var currentSpeech = null, speechSeq = 0, speechIdleWaiters = [], replacingSpeech = false;
+function isSpeechBusy(){ return !!currentSpeech || replacingSpeech; }
+function whenSpeechIdle(fn){
+  if (!isSpeechBusy()) fn();
+  else speechIdleWaiters.push(fn);
+}
+function splitSpeechChunks(text){
+  var marked = String(text)
+    .replace(/([。！？!?…；;])\s*/g, "$1\n")
+    .replace(/(\.)\s+(?=[A-Z"“'(])/g, "$1\n");
+  var chunks = [];
+  marked.split("\n").forEach(function(part){
+    part = part.trim();
+    while (part.length > 140){
+      var cut = -1;
+      var head = part.slice(0, 140);
+      ["，","、",",","：",":"].forEach(function(d){
+        var i = head.lastIndexOf(d);
+        if (i > cut) cut = i;
+      });
+      if (cut < 40) cut = 139;
+      chunks.push(part.slice(0, cut + 1).trim());
+      part = part.slice(cut + 1).trim();
+    }
+    if (part) chunks.push(part);
+  });
+  return chunks.length ? chunks : [String(text)];
+}
+function updateSpeechUI(){
+  var cur = currentSpeech, bar = $("speechBar");
+  bar.classList.toggle("show", !!cur);
+  bar.classList.toggle("paused", !!(cur && cur.state === "paused"));
+  var paused = !!(cur && cur.state === "paused");
+  $("speechPauseBtn").textContent = paused ? "▶ 继续朗读" : "⏸ 暂停朗读";
+  $("speechPauseBtn").setAttribute("aria-label", paused ? "继续朗读" : "暂停朗读");
+  if (cur && cur.btn){
+    cur.btn.textContent = paused ? "▶ 继续" : "⏸ 暂停";
+    cur.btn.classList.toggle("playing", cur.state === "speaking");
+    cur.btn.classList.toggle("paused", paused);
+  }
+}
+function finalizeSpeech(callDone){
+  var cur = currentSpeech;
+  if (!cur) return;
+  currentSpeech = null;
+  speechSeq++;
+  clearTimeout(cur.timer);
+  if (cur.btn){
+    cur.btn.textContent = cur.btnLabel;
+    cur.btn.classList.remove("playing", "paused");
+  }
+  if (speakingBtn === cur.btn) speakingBtn = null;
+  updateSpeechUI();
+  if (callDone && cur.onDone) cur.onDone();
+  if (!currentSpeech && !replacingSpeech){
+    var waiters = speechIdleWaiters;
+    speechIdleWaiters = [];
+    waiters.forEach(function(fn){ fn(); });
+  }
+}
+function speakChunk(){
+  var cur = currentSpeech;
+  if (!cur || cur.state !== "speaking") return;
+  if (cur.idx >= cur.chunks.length){ finalizeSpeech(true); return; }
+  var seq = ++speechSeq;
+  cur.seq = seq;
+  var chunk = cur.chunks[cur.idx];
+  var u = new SpeechSynthesisUtterance(chunk);
+  var loc = langOf(cur.code).tts;
   u.lang = loc; u.rate = speechRate;
   var prefix = loc.split("-")[0];
   var v = voices.filter(function(x){ return x.lang === loc; })[0] ||
           voices.filter(function(x){ return x.lang && x.lang.indexOf(prefix) === 0; })[0];
   if (v) u.voice = v;
-  if (speakingBtn) speakingBtn.classList.remove("playing");
-  speakingBtn = btn || null;
-  if (btn) btn.classList.add("playing");
-  var doneCalled = false;
-  var done = function(){
-    if (doneCalled) return;
-    doneCalled = true;
-    if (btn) btn.classList.remove("playing");
-    if (speakingBtn === btn) speakingBtn = null;
-    if (onDone) onDone();
+  var advance = function(){
+    if (currentSpeech !== cur || cur.seq !== seq || cur.state !== "speaking") return;
+    clearTimeout(cur.timer);
+    cur.idx++;
+    speakChunk();
   };
-  u.onend = done; u.onerror = done;
+  u.onend = advance; u.onerror = advance;
   speechSynthesis.speak(u);
-  /* iOS sometimes never fires onend for long text; safety net */
-  setTimeout(function(){ if (!speechSynthesis.speaking && !speechSynthesis.pending) done(); },
-             Math.max(4000, text.length * 420 / speechRate));
+  /* iOS 有时不触发 onend；读完时长后若已空闲就推进到下一句 */
+  clearTimeout(cur.timer);
+  var check = function(){
+    if (currentSpeech !== cur || cur.seq !== seq || cur.state !== "speaking") return;
+    if (speechSynthesis.paused){ cur.timer = setTimeout(check, 2000); return; }
+    if (!speechSynthesis.speaking && !speechSynthesis.pending) advance();
+    else cur.timer = setTimeout(check, 2000);
+  };
+  cur.timer = setTimeout(check, Math.max(3500, chunk.length * 450 / speechRate));
 }
+function speak(text, code, btn, onDone){
+  /* 再点正在读的那个按钮 = 暂停 / 继续，而不是从头重读 */
+  if (btn && currentSpeech && currentSpeech.btn === btn){ toggleSpeechPause(); return; }
+  if (!text) { if (onDone) onDone(); return; }
+  if (!window.speechSynthesis){ toast("这个浏览器不支持朗读"); if (onDone) onDone(); return; }
+  replacingSpeech = true;
+  if (currentSpeech) finalizeSpeech(true);
+  speechSynthesis.cancel();
+  currentSpeech = {
+    chunks: splitSpeechChunks(text), idx: 0, code: code,
+    btn: btn || null, btnLabel: btn ? btn.textContent : "",
+    onDone: onDone || null, state: "speaking", seq: 0, timer: null
+  };
+  speakingBtn = btn || null;
+  replacingSpeech = false;
+  updateSpeechUI();
+  speakChunk();
+}
+function toggleSpeechPause(){
+  var cur = currentSpeech;
+  if (!cur) return;
+  if (cur.state === "speaking"){
+    cur.state = "paused";
+    cur.seq = ++speechSeq; /* 让 cancel 触发的回调失效，不会误推进 */
+    clearTimeout(cur.timer);
+    speechSynthesis.cancel();
+    updateSpeechUI();
+    if (mode === "conv" && typeof conv !== "undefined" && conv.speaking)
+      convStatus("朗读已暂停，点「继续朗读」接着读给对方听");
+  } else if (cur.state === "paused"){
+    cur.state = "speaking";
+    updateSpeechUI();
+    if (mode === "conv" && typeof conv !== "undefined" && conv.speaking)
+      convStatus("朗读译文给对方听…");
+    speakChunk(); /* 从暂停时那一句的开头接着读 */
+  }
+}
+function stopSpeech(){
+  var cur = currentSpeech;
+  if (!cur) return;
+  cur.state = "stopped";
+  cur.seq = ++speechSeq;
+  speechSynthesis.cancel();
+  finalizeSpeech(true); /* 读完的回调照常走：对话模式会恢复监听 */
+}
+$("speechPauseBtn").addEventListener("click", toggleSpeechPause);
+$("speechStopBtn").addEventListener("click", stopSpeech);
 document.querySelectorAll(".rate button").forEach(function(b){
   b.addEventListener("click", function(){
     document.querySelectorAll(".rate button").forEach(function(x){ x.classList.remove("on"); });
@@ -667,6 +811,7 @@ function launchRecog(){
 var mode = "single";
 function setMode(m){
   mode = m;
+  document.body.classList.toggle("conv-mode", m === "conv");
   $("tabSingle").classList.toggle("on", m === "single");
   $("tabConv").classList.toggle("on", m === "conv");
   $("tabSingle").setAttribute("aria-selected", m === "single");
@@ -674,7 +819,7 @@ function setMode(m){
   $("paneSingle").classList.toggle("hidden", m !== "single");
   $("paneConv").classList.toggle("hidden", m !== "conv");
   $("tagline").textContent = m === "single"
-    ? "说一句、打一句，马上翻译并朗读出来。点译文旁的「大字」可以举给对方看。"
+    ? "说一句、打一句，马上翻译并朗读出来。朗读时点「暂停朗读」可以暂停、再点「继续朗读」接着读；点译文旁的「大字」可以举给对方看。"
     : "你说的在左边、对方说的在右边，轮流说话自动翻译并朗读给对方听。";
   if (m === "single") stopConversation();
   else stopSingleMic();
@@ -1106,10 +1251,19 @@ function pumpUtterances(){
       speak(r.text, b.to, btn, function(){
         conv.speaking = false;
         utteranceBusy = false;
-        if (conv.continuous) startContinuous();
-        else convStatus("");
+        var resume = function(){
+          if (conv.continuous) startContinuous();
+          else convStatus("");
+          setConvUI();
+          pumpUtterances();
+        };
+        /* 若是被另一段朗读顶掉的，等那段读完（或停掉）再恢复监听，
+           免得把朗读声自己听进去。暂停期间不会走到这里，监听保持暂停。 */
+        if (isSpeechBusy()){
+          convStatus("朗读中…点下方按钮可以暂停");
+          whenSpeechIdle(resume);
+        } else resume();
         setConvUI();
-        pumpUtterances();
       });
     } else {
       utteranceBusy = false;
@@ -1270,8 +1424,12 @@ function showBig(text, code){
   showLang = code;
   $("showText").textContent = text;
   $("showOverlay").classList.add("open");
+  document.body.classList.add("show-open");
 }
-$("showClose").addEventListener("click", function(){ $("showOverlay").classList.remove("open"); });
+$("showClose").addEventListener("click", function(){
+  $("showOverlay").classList.remove("open");
+  document.body.classList.remove("show-open");
+});
 $("showSpeak").addEventListener("click", function(){
   speak($("showText").textContent, showLang, $("showSpeak"));
 });
