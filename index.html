@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>实时翻译</title>
+<style>
+  :root{
+    --bg:#eef1f5; --card:#ffffff; --card2:#f6f8fb; --ink:#16222f; --muted:#68788a;
+    --line:#dde4ec; --blue:#1450c8; --blue-ink:#ffffff; --blue-tint:#e3ecfd;
+    --coral:#e8482f; --green:#0e8a5f; --amber:#b97a0c; --shadow:0 6px 24px rgba(20,40,70,.08);
+    --bubble-me:#1450c8; --bubble-me-ink:#fff; --bubble-them:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d131b; --card:#17222f; --card2:#1c2a3a; --ink:#e8eff7; --muted:#93a5b9;
+      --line:#2a3a4d; --blue:#5b8cff; --blue-ink:#0b1526; --blue-tint:#1e3358;
+      --coral:#ff6a52; --green:#3ecf97; --amber:#f0b44a; --shadow:0 6px 24px rgba(0,0,0,.35);
+      --bubble-me:#2a5cd6; --bubble-me-ink:#fff; --bubble-them:#1c2a3a;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,select,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none;min-height:40px}
+  button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .wrap{max-width:780px;margin:0 auto;padding:14px 14px 28px}
+
+  /* mode switch */
+  .modes{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px}
+  .modes button{flex:1;border-radius:999px;padding:9px 6px;font-weight:600;color:var(--muted);font-size:15px}
+  .modes button.on{background:var(--blue);color:var(--blue-ink)}
+  .tagline{color:var(--muted);font-size:13px;margin:10px 4px 0;line-height:1.55}
+
+  /* language bar */
+  .langbar{display:flex;align-items:center;gap:8px;margin:14px 0}
+  .langbar select{
+    flex:1;min-width:0;appearance:none;-webkit-appearance:none;background:var(--card);
+    border:1px solid var(--line);border-radius:14px;padding:12px 30px 12px 14px;font-size:16px;font-weight:600;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 12px center;min-height:48px;
+  }
+  .swap{
+    flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:var(--blue-tint);color:var(--blue);
+    display:grid;place-items:center;font-size:19px;font-weight:700;
+  }
+  .swap:active{transform:rotate(180deg)}
+  .swap{transition:transform .35s ease}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:16px}
+  .card + .card{margin-top:12px}
+  .cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .cardhead .who{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.02em}
+  .tools{display:flex;gap:6px}
+  .tool{
+    min-width:40px;height:40px;padding:0 10px;border-radius:12px;background:var(--card2);
+    border:1px solid var(--line);font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--ink)
+  }
+  .tool:active{transform:scale(.96)}
+  textarea{
+    width:100%;border:0;resize:none;background:transparent;font-size:21px;line-height:1.5;
+    min-height:96px;padding:2px;outline:none;
+  }
+  textarea::placeholder{color:var(--muted);opacity:.75}
+  .result{font-size:24px;line-height:1.5;font-weight:600;min-height:96px;word-break:break-word;white-space:pre-wrap}
+  .result.empty{color:var(--muted);font-weight:400;font-size:17px}
+  .result .pending{color:var(--muted);font-size:16px;font-weight:400}
+  .cardfoot{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .count{color:var(--muted);font-size:12px;margin-right:auto}
+
+  .microw{display:flex;align-items:center;gap:14px;margin-top:14px}
+  .mic{
+    position:relative;flex:0 0 68px;width:68px;height:68px;border-radius:50%;
+    background:var(--blue);color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px rgba(20,80,200,.35);
+  }
+  .mic svg{width:30px;height:30px}
+  .mic.rec{background:var(--coral);box-shadow:0 8px 20px rgba(232,72,47,.4)}
+  .mic.rec::before,.mic.rec::after{
+    content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--coral);
+    animation:ring 1.6s ease-out infinite;
+  }
+  .mic.rec::after{animation-delay:.8s}
+  @keyframes ring{from{transform:scale(1);opacity:.7}to{transform:scale(1.75);opacity:0}}
+  @media (prefers-reduced-motion: reduce){.mic.rec::before,.mic.rec::after{animation:none}}
+  .miclabel{font-size:15px;line-height:1.5}
+  .miclabel b{display:block;font-size:16px}
+  .miclabel span{color:var(--muted);font-size:13px}
+  .speakbtn{
+    margin-left:auto;background:var(--blue);color:var(--blue-ink);border-radius:999px;
+    padding:12px 20px;font-weight:700;font-size:16px;display:inline-flex;gap:7px;align-items:center;min-height:48px;
+  }
+  .speakbtn:disabled{opacity:.4;cursor:default}
+  .speakbtn.playing{background:var(--green);color:#fff}
+
+  .opts{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 4px 0;align-items:center}
+  .opt{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);min-height:40px;cursor:pointer}
+  .opt input{width:20px;height:20px;accent-color:var(--blue);margin:0}
+  .rate{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+  .rate button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 13px;font-size:13px;min-height:36px;color:var(--muted)}
+  .rate button.on{background:var(--blue-tint);color:var(--blue);border-color:transparent;font-weight:700}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{
+    background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 14px;
+    font-size:14px;min-height:40px;color:var(--ink)
+  }
+  .chip:active{background:var(--blue-tint)}
+  h2.sec{font-size:14px;color:var(--muted);margin:22px 4px 0;font-weight:700}
+  .hist{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+  .histitem{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 14px;
+    display:flex;gap:10px;align-items:center;text-align:left;width:100%;
+  }
+  .histitem .t{flex:1;min-width:0}
+  .histitem .a{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .histitem .b{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .histitem .sp{color:var(--blue);font-size:18px;flex:0 0 auto;padding:6px}
+
+  /* conversation */
+  .convnote{
+    background:var(--blue-tint);border-radius:16px;padding:13px 15px;font-size:14px;line-height:1.65;margin-bottom:12px;
+  }
+  .convnote b{color:var(--blue)}
+  .chat{display:flex;flex-direction:column;gap:12px;min-height:180px;padding:4px 0 8px}
+  .emptychat{color:var(--muted);text-align:center;padding:34px 18px;font-size:15px;line-height:1.8}
+  .emptychat .big{font-size:34px;display:block;margin-bottom:6px}
+  .row{display:flex;flex-direction:column;max-width:88%}
+  .row.me{align-self:flex-end;align-items:flex-end}
+  .row.them{align-self:flex-start;align-items:flex-start}
+  .row .side{font-size:12px;color:var(--muted);margin:0 6px 4px;font-weight:600}
+  .bubble{border-radius:20px;padding:13px 16px;box-shadow:var(--shadow);border:1px solid var(--line)}
+  .row.me .bubble{background:var(--bubble-me);color:var(--bubble-me-ink);border-color:transparent;border-bottom-right-radius:6px}
+  .row.them .bubble{background:var(--bubble-them);border-bottom-left-radius:6px}
+  .bubble .orig{font-size:15px;line-height:1.55;opacity:.82;word-break:break-word}
+  .bubble .trans{font-size:21px;line-height:1.5;font-weight:650;margin-top:7px;word-break:break-word;cursor:pointer}
+  .bubble .trans.waiting{font-size:15px;font-weight:400;opacity:.75}
+  .bubble .acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .bubble .acts button{
+    border-radius:999px;padding:7px 13px;font-size:13px;min-height:36px;font-weight:600;
+    background:rgba(127,150,180,.16);color:inherit;display:inline-flex;gap:5px;align-items:center;
+  }
+  .row.me .bubble .acts button{background:rgba(255,255,255,.2)}
+  .bubble .acts button.playing{background:var(--green);color:#fff}
+  .interim{
+    align-self:center;background:var(--card2);border:1px dashed var(--line);color:var(--muted);
+    border-radius:999px;padding:8px 16px;font-size:15px;max-width:92%;text-align:center;word-break:break-word;
+  }
+  .status{text-align:center;color:var(--muted);font-size:13px;min-height:20px;margin:8px 0 0}
+  .status.err{color:var(--coral)}
+
+  .dock{
+    position:sticky;bottom:0;margin:10px -14px 0;padding:12px 14px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border-top:1px solid var(--line);
+  }
+  .dockbtns{display:flex;gap:10px;align-items:stretch}
+  .turn{
+    flex:1;border-radius:18px;padding:12px 8px;font-weight:700;font-size:15px;line-height:1.35;
+    background:var(--card);border:1.5px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:72px;justify-content:center;
+  }
+  .turn small{font-weight:500;color:var(--muted);font-size:12px}
+  .turn.me{border-color:var(--blue);color:var(--blue)}
+  .turn.rec{background:var(--coral);border-color:var(--coral);color:#fff}
+  .turn.rec small{color:rgba(255,255,255,.85)}
+  .listen{
+    flex:0 0 92px;border-radius:18px;background:var(--blue);color:var(--blue-ink);font-weight:800;
+    font-size:15px;line-height:1.35;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:72px;padding:10px 6px;
+  }
+  .listen small{font-weight:500;font-size:11px;opacity:.85}
+  .listen.on{background:var(--coral);color:#fff}
+  .typebar{display:flex;gap:8px;margin-top:10px}
+  .typebar input{
+    flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:999px;
+    padding:11px 16px;font-size:15px;min-height:44px;
+  }
+  .typebar button{border-radius:999px;padding:0 15px;font-weight:700;font-size:14px;min-height:44px;background:var(--card2);border:1px solid var(--line)}
+  .typebar button.sendme{background:var(--blue);color:var(--blue-ink);border-color:transparent}
+
+  .banner{
+    display:none;background:#fdf0ec;border:1px solid #f3c4b8;color:#8c2f1c;border-radius:14px;
+    padding:12px 15px;font-size:14px;line-height:1.6;margin:12px 0;
+  }
+  @media (prefers-color-scheme: dark){.banner{background:#3a211b;border-color:#6b3a2d;color:#ffb9a6}}
+  .banner.show{display:block}
+
+  /* fullscreen show */
+  .show{
+    position:fixed;inset:0;background:var(--card);z-index:50;display:none;flex-direction:column;
+    padding:22px;gap:18px;
+  }
+  .show.open{display:flex}
+  .show .txt{flex:1;display:grid;place-items:center;text-align:center;font-size:clamp(34px,9vw,64px);font-weight:750;line-height:1.4;word-break:break-word;overflow:auto}
+  .show .rowbtns{display:flex;gap:10px;justify-content:center;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  .show .rowbtns button{border-radius:999px;padding:13px 26px;font-weight:700;font-size:16px;background:var(--card2);border:1px solid var(--line)}
+  .show .rowbtns .spk{background:var(--blue);color:var(--blue-ink);border-color:transparent}
+
+  .toast{
+    position:fixed;left:50%;bottom:calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%) translateY(16px);background:var(--ink);color:var(--bg);
+    padding:11px 20px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .hidden{display:none!important}
+  @media (max-width:420px){
+    .result{font-size:22px} textarea{font-size:19px}
+    .listen{flex-basis:82px} .turn{font-size:14px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="modes" role="tablist" aria-label="翻译模式">
+    <button id="tabSingle" class="on" role="tab" aria-selected="true">单句翻译</button>
+    <button id="tabConv" role="tab" aria-selected="false">双向对话</button>
+  </div>
+  <p class="tagline" id="tagline">说一句、打一句，马上翻译并朗读出来。点译文旁的「大字」可以举给对方看。</p>
+
+  <div class="banner" id="banner"></div>
+
+  <!-- ============ 单句翻译 ============ -->
+  <section id="paneSingle">
+    <div class="langbar">
+      <select id="srcLang" aria-label="源语言"></select>
+      <button class="swap" id="swapBtn" aria-label="交换语言">⇄</button>
+      <select id="dstLang" aria-label="目标语言"></select>
+    </div>
+
+    <div class="card">
+      <div class="cardhead">
+        <span class="who" id="srcWho">中文</span>
+        <div class="tools">
+          <button class="tool" id="speakSrc" aria-label="朗读原文">🔊</button>
+          <button class="tool" id="clearBtn">清空</button>
+        </div>
+      </div>
+      <textarea id="input" placeholder="在这里输入，或点下面的麦克风说话…" rows="3"></textarea>
+      <div class="microw">
+        <button class="mic" id="micBtn" aria-label="语音输入">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        </button>
+        <div class="miclabel"><b id="micTitle">点麦克风说话</b><span id="micHint">说完自动翻译</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cardhead">
+        <span class="who" id="dstWho">English</span>
+        <div class="tools">
+          <button class="tool" id="bigBtn">大字</button>
+          <button class="tool" id="copyBtn">复制</button>
+        </div>
+      </div>
+      <div class="result empty" id="result">译文会出现在这里</div>
+      <div class="cardfoot">
+        <span class="count" id="engineNote"></span>
+        <button class="speakbtn" id="speakDst" disabled>🔊 朗读译文</button>
+      </div>
+    </div>
+
+    <div class="opts">
+      <label class="opt"><input type="checkbox" id="autoSpeakSingle" checked> 语音输入后自动朗读译文</label>
+      <span class="rate">语速
+        <button data-rate="0.72">慢一点</button>
+        <button data-rate="0.95" class="on">正常</button>
+        <button data-rate="1.12">快一点</button>
+      </span>
+    </div>
+
+    <h2 class="sec">常用句 · 点一下就翻译</h2>
+    <div class="chips" id="chips"></div>
+
+    <div id="histWrap" class="hidden">
+      <h2 class="sec">最近翻译</h2>
+      <div class="hist" id="hist"></div>
+    </div>
+  </section>
+
+  <!-- ============ 双向对话 ============ -->
+  <section id="paneConv" class="hidden">
+    <div class="langbar">
+      <select id="langA" aria-label="我说的语言"></select>
+      <button class="swap" id="swapConv" aria-label="交换语言">⇄</button>
+      <select id="langB" aria-label="对方说的语言"></select>
+    </div>
+
+    <div class="convnote">
+      把手机放在两人中间，点中间的<b>「持续监听」</b>：谁说话就自动判断是哪种语言，翻成对方的语言并朗读出来。
+      想更准，也可以轮到谁说话就点谁那边的按钮。
+    </div>
+
+    <div class="chat" id="chat">
+      <div class="emptychat" id="emptyChat">
+        <span class="big">💬</span>
+        还没有对话。<br>点下面的「持续监听」，然后随便谁先开口说话。
+      </div>
+    </div>
+    <p class="status" id="convStatus" aria-live="polite"></p>
+
+    <div class="opts">
+      <label class="opt"><input type="checkbox" id="autoSpeakConv" checked> 自动朗读译文给对方听</label>
+      <button class="tool" id="clearChat" style="margin-left:auto">清空对话</button>
+    </div>
+
+    <div class="dock">
+      <div class="dockbtns">
+        <button class="turn me" id="turnA">🎙 我说<span id="turnALabel">中文</span><small>点一下，只听这一句</small></button>
+        <button class="listen" id="listenBtn">持续监听<small>自动判断语言</small></button>
+        <button class="turn" id="turnB">🎙 对方说<span id="turnBLabel">English</span><small>点一下，只听这一句</small></button>
+      </div>
+      <div class="typebar">
+        <input id="typeInput" type="text" placeholder="不方便说话时，打字也行…" enterkeyhint="send">
+        <button class="sendme" id="sendA">我发</button>
+        <button id="sendB">对方发</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="show" id="showOverlay" role="dialog" aria-label="大字展示">
+  <div class="txt" id="showText"></div>
+  <div class="rowbtns">
+    <button class="spk" id="showSpeak">🔊 朗读</button>
+    <button id="showClose">关闭</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ---------------- languages ---------------- */
+var LANGS = [
+  {code:"zh-CN", label:"中文",        recog:"zh-CN", tts:"zh-CN", libre:"zh", edge:"zh-Hans"},
+  {code:"en",    label:"English",     recog:"en-US", tts:"en-US", libre:"en", edge:"en"},
+  {code:"ja",    label:"日本語",       recog:"ja-JP", tts:"ja-JP", libre:"ja", edge:"ja"},
+  {code:"ko",    label:"한국어",       recog:"ko-KR", tts:"ko-KR", libre:"ko", edge:"ko"},
+  {code:"fr",    label:"Français",    recog:"fr-FR", tts:"fr-FR", libre:"fr", edge:"fr"},
+  {code:"de",    label:"Deutsch",     recog:"de-DE", tts:"de-DE", libre:"de", edge:"de"},
+  {code:"es",    label:"Español",     recog:"es-ES", tts:"es-ES", libre:"es", edge:"es"},
+  {code:"ru",    label:"Русский",     recog:"ru-RU", tts:"ru-RU", libre:"ru", edge:"ru"},
+  {code:"th",    label:"ไทย",         recog:"th-TH", tts:"th-TH", libre:"th", edge:"th"},
+  {code:"vi",    label:"Tiếng Việt",  recog:"vi-VN", tts:"vi-VN", libre:"vi", edge:"vi"},
+  {code:"id",    label:"Bahasa Indonesia", recog:"id-ID", tts:"id-ID", libre:"id", edge:"id"},
+  {code:"ar",    label:"العربية",     recog:"ar-SA", tts:"ar-SA", libre:"ar", edge:"ar"},
+  {code:"pt",    label:"Português",   recog:"pt-BR", tts:"pt-BR", libre:"pt", edge:"pt"},
+  {code:"it",    label:"Italiano",    recog:"it-IT", tts:"it-IT", libre:"it", edge:"it"},
+  {code:"zh-TW", label:"繁體中文",     recog:"zh-TW", tts:"zh-TW", libre:"zh", edge:"zh-Hant"}
+];
+function langOf(code){ for (var i=0;i<LANGS.length;i++) if (LANGS[i].code===code) return LANGS[i]; return LANGS[0]; }
+function fillSelect(sel, val){
+  sel.innerHTML = "";
+  LANGS.forEach(function(l){
+    var o=document.createElement("option"); o.value=l.code; o.textContent=l.label; sel.appendChild(o);
+  });
+  sel.value = val;
+}
+var $ = function(id){ return document.getElementById(id); };
+fillSelect($("srcLang"),"zh-CN"); fillSelect($("dstLang"),"en");
+fillSelect($("langA"),"zh-CN");   fillSelect($("langB"),"en");
+
+var toastTimer=null;
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show");},2600);
+}
+
+/* ---------------- translation engines (fallback chain) ---------------- */
+var preferredEngine = null, edgeToken = null, edgeTokenAt = 0;
+function fetchTimeout(url, opts, ms){
+  opts = opts || {};
+  if (window.AbortController){
+    var c = new AbortController(); opts.signal = c.signal;
+    var id = setTimeout(function(){ c.abort(); }, ms || 6000);
+    return fetch(url, opts).then(function(r){ clearTimeout(id); return r; },
+                                  function(e){ clearTimeout(id); throw e; });
+  }
+  return fetch(url, opts);
+}
+function getEdgeToken(){
+  if (edgeToken && Date.now() - edgeTokenAt < 8*60*1000) return Promise.resolve(edgeToken);
+  return fetchTimeout("https://edge.microsoft.com/translate/auth", {}, 4000)
+    .then(function(r){ if(!r.ok) throw new Error("auth"); return r.text(); })
+    .then(function(t){ if(!t || t.length < 20) throw new Error("auth empty");
+                       edgeToken = t; edgeTokenAt = Date.now(); return t; });
+}
+var ENGINES = {
+  google: function(text, from, to){
+    var url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+      encodeURIComponent(from) + "&tl=" + encodeURIComponent(to) + "&dt=t&q=" + encodeURIComponent(text);
+    return fetchTimeout(url, {}, 5000).then(function(r){
+      if (!r.ok) throw new Error("google " + r.status);
+      return r.json();
+    }).then(function(d){
+      var out = (d[0] || []).map(function(s){ return s[0] || ""; }).join("");
+      if (!out) throw new Error("empty");
+      return out;
+    });
+  },
+  edge: function(text, from, to){
+    return getEdgeToken().then(function(token){
+      var url = "https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&from=" +
+        encodeURIComponent(langOf(from).edge) + "&to=" + encodeURIComponent(langOf(to).edge);
+      return fetchTimeout(url, {
+        method:"POST",
+        headers:{ "Authorization":"Bearer " + token, "Content-Type":"application/json" },
+        body: JSON.stringify([{ Text: text }])
+      }, 6000);
+    }).then(function(r){
+      if (!r.ok){ edgeToken = null; throw new Error("edge " + r.status); }
+      return r.json();
+    }).then(function(d){
+      var out = d && d[0] && d[0].translations && d[0].translations[0] && d[0].translations[0].text;
+      if (!out) throw new Error("empty");
+      return out;
+    });
+  },
+  mymemory: function(text, from, to){
+    var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) +
+      "&langpair=" + encodeURIComponent(from + "|" + to);
+    return fetchTimeout(url, {}, 6000).then(function(r){ return r.json(); }).then(function(d){
+      var out = d && d.responseData && d.responseData.translatedText;
+      if (!out || /MYMEMORY WARNING|INVALID/i.test(out)) throw new Error("mymemory quota");
+      return out;
+    });
+  },
+  libre: function(text, from, to){
+    return fetchTimeout("https://translate.argosopentech.com/translate", {
+      method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ q:text, source:langOf(from).libre, target:langOf(to).libre, format:"text" })
+    }, 8000).then(function(r){ if(!r.ok) throw new Error("libre"); return r.json(); })
+    .then(function(d){ if(!d.translatedText) throw new Error("empty"); return d.translatedText; });
+  }
+};
+var ENGINE_NAMES = { google:"Google 翻译", edge:"微软翻译", mymemory:"MyMemory", libre:"LibreTranslate" };
+function translate(text, from, to){
+  text = (text || "").trim();
+  if (!text) return Promise.resolve({ text:"", engine:"" });
+  if (from === to) return Promise.resolve({ text:text, engine:"" });
+  /* 国内优先：微软（国内可直连）→ MyMemory → LibreTranslate → Google 垫底（国内打不开，仅作海外兜底） */
+  var order = ["edge","mymemory","libre","google"];
+  if (preferredEngine){
+    order = [preferredEngine].concat(order.filter(function(e){ return e !== preferredEngine; }));
+  }
+  var attempt = function(i){
+    if (i >= order.length) return Promise.reject(new Error("all engines failed"));
+    var name = order[i];
+    return ENGINES[name](text, from, to).then(function(out){
+      preferredEngine = name;
+      return { text: out, engine: ENGINE_NAMES[name] };
+    }, function(){ return attempt(i + 1); });
+  };
+  return attempt(0);
+}
+
+/* 打开页面就后台预热微软线路的令牌，第一次翻译不用等 */
+setTimeout(function(){ getEdgeToken().catch(function(){}); }, 600);
+
+/* ---------------- text to speech ---------------- */
+var speechRate = 0.95, voices = [];
+function loadVoices(){ if (window.speechSynthesis) voices = speechSynthesis.getVoices() || []; }
+if (window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+var speakingBtn = null;
+function speak(text, code, btn, onDone){
+  if (!text) { if (onDone) onDone(); return; }
+  if (!window.speechSynthesis){ toast("这个浏览器不支持朗读"); if (onDone) onDone(); return; }
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(text);
+  var loc = langOf(code).tts;
+  u.lang = loc; u.rate = speechRate;
+  var prefix = loc.split("-")[0];
+  var v = voices.filter(function(x){ return x.lang === loc; })[0] ||
+          voices.filter(function(x){ return x.lang && x.lang.indexOf(prefix) === 0; })[0];
+  if (v) u.voice = v;
+  if (speakingBtn) speakingBtn.classList.remove("playing");
+  speakingBtn = btn || null;
+  if (btn) btn.classList.add("playing");
+  var done = function(){
+    if (btn) btn.classList.remove("playing");
+    if (speakingBtn === btn) speakingBtn = null;
+    if (onDone) onDone();
+  };
+  u.onend = done; u.onerror = done;
+  speechSynthesis.speak(u);
+  /* iOS sometimes never fires onend for long text; safety net */
+  setTimeout(function(){ if (!speechSynthesis.speaking && !speechSynthesis.pending) done(); },
+             Math.max(4000, text.length * 420 / speechRate));
+}
+document.querySelectorAll(".rate button").forEach(function(b){
+  b.addEventListener("click", function(){
+    document.querySelectorAll(".rate button").forEach(function(x){ x.classList.remove("on"); });
+    b.classList.add("on"); speechRate = parseFloat(b.dataset.rate);
+  });
+});
+
+/* ---------------- speech recognition ---------------- */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR){
+  var bn = $("banner");
+  bn.textContent = "提醒：当前浏览器不支持语音输入（iPhone 上请用 Safari 打开，安卓请用 Chrome 或 Edge）。打字翻译和朗读译文仍然可以正常用。";
+  bn.classList.add("show");
+}
+var recog = null, recogWanted = false, recogOpts = null, restartTimer = null;
+function stopRecog(){
+  recogWanted = false;
+  clearTimeout(restartTimer);
+  if (recog){ try { recog.stop(); } catch(e){} recog = null; }
+}
+function startRecog(opts){
+  /* opts: {lang, continuous, onFinal, onInterim, onState(state, err)} */
+  if (!SR){ toast("当前浏览器不支持语音输入"); return false; }
+  stopRecog();
+  recogOpts = opts; recogWanted = true;
+  launchRecog();
+  return true;
+}
+function launchRecog(){
+  if (!recogWanted || !recogOpts) return;
+  var r = new SR();
+  recog = r;
+  r.lang = langOf(recogOpts.lang).recog;
+  r.interimResults = true;
+  r.continuous = !!recogOpts.continuous;
+  r.maxAlternatives = 1;
+  var gotFinal = false;
+  r.onstart = function(){ if (recogOpts.onState) recogOpts.onState("listening"); };
+  r.onresult = function(ev){
+    var interim = "", finalText = "";
+    for (var i = ev.resultIndex; i < ev.results.length; i++){
+      var res = ev.results[i];
+      if (res.isFinal) finalText += res[0].transcript;
+      else interim += res[0].transcript;
+    }
+    if (interim && recogOpts.onInterim) recogOpts.onInterim(interim);
+    if (finalText.trim()){
+      gotFinal = true;
+      if (recogOpts.onFinal) recogOpts.onFinal(finalText.trim());
+    }
+  };
+  r.onerror = function(ev){
+    var err = ev.error || "";
+    if (err === "not-allowed" || err === "service-not-allowed"){
+      recogWanted = false;
+      if (recogOpts.onState) recogOpts.onState("denied", err);
+    } else if (err === "network"){
+      if (recogOpts.onState) recogOpts.onState("network", err);
+    } else if (err === "no-speech" || err === "aborted"){
+      /* let onend decide about restarting */
+    } else if (recogOpts.onState){
+      recogOpts.onState("error", err);
+    }
+  };
+  r.onend = function(){
+    if (recog === r) recog = null;
+    if (!recogWanted || !recogOpts) return;
+    if (recogOpts.continuous){
+      /* keep listening (also covers iOS ending after each utterance) */
+      restartTimer = setTimeout(launchRecog, 300);
+    } else {
+      recogWanted = false;
+      if (recogOpts.onState) recogOpts.onState(gotFinal ? "done" : "ended-empty");
+    }
+  };
+  try { r.start(); }
+  catch(e){ restartTimer = setTimeout(launchRecog, 500); }
+}
+
+/* ---------------- mode tabs ---------------- */
+var mode = "single";
+function setMode(m){
+  mode = m;
+  $("tabSingle").classList.toggle("on", m === "single");
+  $("tabConv").classList.toggle("on", m === "conv");
+  $("tabSingle").setAttribute("aria-selected", m === "single");
+  $("tabConv").setAttribute("aria-selected", m === "conv");
+  $("paneSingle").classList.toggle("hidden", m !== "single");
+  $("paneConv").classList.toggle("hidden", m !== "conv");
+  $("tagline").textContent = m === "single"
+    ? "说一句、打一句，马上翻译并朗读出来。点译文旁的「大字」可以举给对方看。"
+    : "两个人轮流说话，自动判断语言、翻译并朗读给对方听。";
+  if (m === "single") stopConversation();
+  else stopSingleMic();
+}
+$("tabSingle").addEventListener("click", function(){ setMode("single"); });
+$("tabConv").addEventListener("click", function(){ setMode("conv"); });
+
+/* ================= single-sentence mode ================= */
+var lastResult = "", lastResultLang = "en", recentList = [], translateSeq = 0, debounce = null;
+function syncSingleLabels(){
+  $("srcWho").textContent = langOf($("srcLang").value).label;
+  $("dstWho").textContent = langOf($("dstLang").value).label;
+}
+function doTranslate(speakAfter){
+  var text = $("input").value.trim();
+  var from = $("srcLang").value, to = $("dstLang").value;
+  var seq = ++translateSeq;
+  if (!text){
+    lastResult = ""; $("result").textContent = "译文会出现在这里";
+    $("result").classList.add("empty"); $("speakDst").disabled = true; $("engineNote").textContent = "";
+    return;
+  }
+  $("result").innerHTML = '<span class="pending">翻译中…</span>';
+  $("result").classList.remove("empty");
+  translate(text, from, to).then(function(r){
+    if (seq !== translateSeq) return;
+    lastResult = r.text; lastResultLang = to;
+    $("result").textContent = r.text;
+    $("speakDst").disabled = false;
+    $("engineNote").textContent = r.engine ? "由 " + r.engine + " 提供" : "";
+    addHistory(text, from, r.text, to);
+    if (speakAfter) speak(r.text, to, $("speakDst"));
+  }, function(){
+    if (seq !== translateSeq) return;
+    $("result").innerHTML = '<span class="pending">翻译失败了，检查一下网络，再试一次。</span>';
+    $("engineNote").textContent = "";
+  });
+}
+$("input").addEventListener("input", function(){
+  clearTimeout(debounce);
+  debounce = setTimeout(function(){ doTranslate(false); }, 650);
+});
+$("srcLang").addEventListener("change", function(){ syncSingleLabels(); doTranslate(false); });
+$("dstLang").addEventListener("change", function(){ syncSingleLabels(); doTranslate(false); });
+$("swapBtn").addEventListener("click", function(){
+  var a = $("srcLang").value;
+  $("srcLang").value = $("dstLang").value; $("dstLang").value = a;
+  if (lastResult) $("input").value = lastResult;
+  syncSingleLabels(); doTranslate(false);
+});
+$("clearBtn").addEventListener("click", function(){
+  $("input").value = ""; doTranslate(false); $("input").focus();
+});
+$("speakSrc").addEventListener("click", function(){
+  var t = $("input").value.trim();
+  if (t) speak(t, $("srcLang").value, $("speakSrc")); else toast("先输入或说一句话");
+});
+$("speakDst").addEventListener("click", function(){ speak(lastResult, lastResultLang, $("speakDst")); });
+$("copyBtn").addEventListener("click", function(){
+  if (!lastResult){ toast("还没有译文"); return; }
+  copyText(lastResult);
+});
+function copyText(t){
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(function(){ toast("已复制"); }, function(){ toast(t); });
+  } else toast(t);
+}
+$("bigBtn").addEventListener("click", function(){
+  if (!lastResult){ toast("还没有译文"); return; }
+  showBig(lastResult, lastResultLang);
+});
+
+/* single mic */
+var singleMicOn = false;
+function setSingleMicUI(on, hint){
+  singleMicOn = on;
+  $("micBtn").classList.toggle("rec", on);
+  $("micTitle").textContent = on ? "正在听…再点一下停止" : "点麦克风说话";
+  if (hint) $("micHint").textContent = hint;
+}
+function stopSingleMic(){ if (singleMicOn){ stopRecog(); setSingleMicUI(false); } }
+$("micBtn").addEventListener("click", function(){
+  if (singleMicOn){ stopRecog(); setSingleMicUI(false, "说完自动翻译"); return; }
+  var base = "";
+  var ok = startRecog({
+    lang: $("srcLang").value, continuous: false,
+    onInterim: function(t){ $("input").value = base + t; },
+    onFinal: function(t){
+      $("input").value = base + t;
+      setSingleMicUI(false, "说完自动翻译");
+      doTranslate($("autoSpeakSingle").checked);
+    },
+    onState: function(state){
+      if (state === "listening") setSingleMicUI(true, "用" + langOf($("srcLang").value).label + "说话");
+      else if (state === "denied"){ setSingleMicUI(false); toast("麦克风权限被拒绝了，请在浏览器设置里允许麦克风"); }
+      else if (state === "network"){ setSingleMicUI(false); toast("语音识别连不上服务，换个网络或打字试试"); }
+      else if (state === "ended-empty"){ setSingleMicUI(false, "没听清，再点麦克风说一次"); }
+      else if (state === "done") setSingleMicUI(false, "说完自动翻译");
+    }
+  });
+  if (!ok) setSingleMicUI(false);
+});
+
+/* quick phrases + recentList */
+var PHRASES = ["你好，很高兴认识你","谢谢你的帮助","请问，这个多少钱？","洗手间在哪里？",
+               "我想去机场，怎么走？","可以帮我拍张照片吗？","我听不懂，请说慢一点","买单，谢谢"];
+PHRASES.forEach(function(p){
+  var b = document.createElement("button");
+  b.className = "chip"; b.textContent = p;
+  b.addEventListener("click", function(){
+    if ($("dstLang").value === "zh-CN") $("dstLang").value = "en";
+    $("srcLang").value = "zh-CN"; syncSingleLabels();
+    $("input").value = p;
+    doTranslate($("autoSpeakSingle").checked);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  $("chips").appendChild(b);
+});
+function addHistory(src, from, dst, to){
+  if (recentList.length && recentList[0].src === src && recentList[0].to === to) return;
+  recentList.unshift({ src:src, from:from, dst:dst, to:to });
+  recentList = recentList.slice(0, 8);
+  $("histWrap").classList.remove("hidden");
+  var box = $("hist"); box.innerHTML = "";
+  recentList.forEach(function(h){
+    var item = document.createElement("button");
+    item.className = "histitem";
+    var t = document.createElement("span"); t.className = "t";
+    var a = document.createElement("div"); a.className = "a"; a.textContent = h.src;
+    var b = document.createElement("div"); b.className = "b"; b.textContent = h.dst;
+    t.appendChild(a); t.appendChild(b);
+    var sp = document.createElement("span"); sp.className = "sp"; sp.textContent = "🔊";
+    item.appendChild(t); item.appendChild(sp);
+    item.addEventListener("click", function(){
+      $("srcLang").value = h.from; $("dstLang").value = h.to; syncSingleLabels();
+      $("input").value = h.src; doTranslate(false);
+      speak(h.dst, h.to, null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    box.appendChild(item);
+  });
+}
+syncSingleLabels();
+
+/* ================= conversation mode ================= */
+var conv = {
+  continuous: false,      /* 持续监听开关 */
+  listenLang: "zh-CN",    /* 当前识别语言（预期下一位说话者） */
+  turnSide: null,         /* 单句模式下正在听哪边 'A'/'B' */
+  speaking: false,        /* 正在朗读译文，暂停识别防回声 */
+  busy: false
+};
+function convLang(side){ return side === "A" ? $("langA").value : $("langB").value; }
+function syncConvLabels(){
+  $("turnALabel").textContent = langOf($("langA").value).label;
+  $("turnBLabel").textContent = langOf($("langB").value).label;
+}
+$("langA").addEventListener("change", function(){ syncConvLabels(); restartConvIfListening(); });
+$("langB").addEventListener("change", function(){ syncConvLabels(); restartConvIfListening(); });
+$("swapConv").addEventListener("click", function(){
+  var a = $("langA").value; $("langA").value = $("langB").value; $("langB").value = a;
+  syncConvLabels(); restartConvIfListening();
+});
+syncConvLabels();
+
+function convStatus(msg, isErr){
+  var s = $("convStatus"); s.textContent = msg || "";
+  s.classList.toggle("err", !!isErr);
+}
+function setConvUI(){
+  $("listenBtn").classList.toggle("on", conv.continuous);
+  $("listenBtn").firstChild.textContent = conv.continuous ? "停止监听" : "持续监听";
+  $("turnA").classList.toggle("rec", conv.turnSide === "A" || (conv.continuous && conv.listenLang === convLang("A") && convLang("A") !== convLang("B")));
+  $("turnB").classList.toggle("rec", conv.turnSide === "B" || (conv.continuous && conv.listenLang === convLang("B") && convLang("A") !== convLang("B")));
+}
+
+/* --- which language was that? --- */
+var STOPWORDS = {
+  en:["the","is","are","you","please","thank","hello","where","how","what","i","we","this","that"],
+  fr:["le","la","les","est","je","vous","merci","bonjour","où","comment","une","des"],
+  de:["der","die","das","und","ich","sie","danke","wo","ist","ein","eine","nicht"],
+  es:["el","la","los","gracias","hola","dónde","cómo","una","por","favor","qué"],
+  pt:["o","a","obrigado","olá","onde","como","uma","por","favor","você"],
+  it:["il","la","grazie","ciao","dove","come","una","per","favore","che"],
+  id:["saya","anda","terima","kasih","halo","di","mana","yang","ini","tidak"],
+  vi:["tôi","bạn","cảm","ơn","xin","chào","ở","đâu","là","không"]
+};
+function scriptOf(code){
+  if (code.indexOf("zh") === 0) return "han";
+  if (code === "ja") return "kana";
+  if (code === "ko") return "hangul";
+  if (code === "ru") return "cyrillic";
+  if (code === "th") return "thai";
+  if (code === "ar") return "arabic";
+  return "latin";
+}
+function detectSide(text){
+  /* returns 'A' or 'B' */
+  var a = convLang("A"), b = convLang("B");
+  if (a === b) return "A";
+  var hasKana = /[ぁ-んァ-ヶ]/.test(text);
+  var hasHangul = /[가-힣]/.test(text);
+  var hasHan = /[一-鿿]/.test(text);
+  var hasCyr = /[Ѐ-ӿ]/.test(text);
+  var hasThai = /[฀-๿]/.test(text);
+  var hasArab = /[؀-ۿ]/.test(text);
+  var seen = hasKana ? "kana" : hasHangul ? "hangul" : hasHan ? "han" :
+             hasCyr ? "cyrillic" : hasThai ? "thai" : hasArab ? "arabic" : "latin";
+  /* Japanese text often mixes kanji + kana; kana wins. Pure kanji between zh/ja is ambiguous. */
+  var sa = scriptOf(a), sb = scriptOf(b);
+  if (seen === "han" && ((sa === "han" && sb === "kana") || (sa === "kana" && sb === "han"))){
+    return sa === "han" ? "A" : "B"; /* no kana => treat as Chinese */
+  }
+  if (seen === sa && seen !== sb) return "A";
+  if (seen === sb && seen !== sa) return "B";
+  if (seen === "latin" && sa === "latin" && sb === "latin"){
+    var words = text.toLowerCase().replace(/[^a-zà-ỹ\s]/g, " ").split(/\s+/);
+    var score = function(code){
+      var list = STOPWORDS[code] || [], n = 0;
+      words.forEach(function(w){ if (list.indexOf(w) >= 0) n++; });
+      return n;
+    };
+    var va = score(a), vb = score(b);
+    if (va !== vb) return va > vb ? "A" : "B";
+  }
+  /* fall back to whoever we were listening for */
+  return conv.listenLang === a ? "A" : "B";
+}
+
+/* --- chat bubbles --- */
+function addBubble(side, original){
+  var empty = $("emptyChat"); if (empty) empty.remove();
+  var from = convLang(side), to = convLang(side === "A" ? "B" : "A");
+  var row = document.createElement("div");
+  row.className = "row " + (side === "A" ? "me" : "them");
+  var who = document.createElement("div");
+  who.className = "side";
+  who.textContent = (side === "A" ? "我 · " : "对方 · ") + langOf(from).label +
+                    " → " + langOf(to).label;
+  var bubble = document.createElement("div"); bubble.className = "bubble";
+  var orig = document.createElement("div"); orig.className = "orig"; orig.textContent = original;
+  var trans = document.createElement("div"); trans.className = "trans waiting"; trans.textContent = "翻译中…";
+  var acts = document.createElement("div"); acts.className = "acts";
+  bubble.appendChild(orig); bubble.appendChild(trans); bubble.appendChild(acts);
+  row.appendChild(who); row.appendChild(bubble);
+  $("chat").appendChild(row);
+  row.scrollIntoView({ behavior: "smooth", block: "end" });
+  return { row:row, trans:trans, acts:acts, from:from, to:to };
+}
+function finishBubble(b, original, translated){
+  b.trans.classList.remove("waiting");
+  b.trans.textContent = translated;
+  b.trans.title = "点一下大字展示";
+  b.trans.addEventListener("click", function(){ showBig(translated, b.to); });
+  var mk = function(label, fn){
+    var btn = document.createElement("button");
+    btn.textContent = label;
+    btn.addEventListener("click", function(){ fn(btn); });
+    b.acts.appendChild(btn);
+    return btn;
+  };
+  var speakTransBtn = mk("🔊 朗读译文", function(btn){ speak(translated, b.to, btn); });
+  mk("🔊 原文", function(btn){ speak(original, b.from, btn); });
+  mk("复制译文", function(){ copyText(translated); });
+  b.row.scrollIntoView({ behavior: "smooth", block: "end" });
+  return speakTransBtn;
+}
+function processUtterance(text, forcedSide){
+  text = (text || "").trim();
+  if (!text) return;
+  var side = forcedSide || detectSide(text);
+  var b = addBubble(side, text);
+  convStatus("翻译中…");
+  translate(text, b.from, b.to).then(function(r){
+    var btn = finishBubble(b, text, r.text);
+    /* expect the reply in the other language next */
+    conv.listenLang = b.to;
+    if ($("autoSpeakConv").checked && r.text){
+      conv.speaking = true;
+      convStatus("朗读译文给对方听…");
+      if (conv.continuous) stopRecogKeepWanted();
+      speak(r.text, b.to, btn, function(){
+        conv.speaking = false;
+        if (conv.continuous) startContinuous();
+        else convStatus("");
+        setConvUI();
+      });
+    } else {
+      convStatus(conv.continuous ? "在听…谁说话都可以" : "");
+      if (conv.continuous) restartContinuousWithLang();
+    }
+    setConvUI();
+  }, function(){
+    b.trans.classList.remove("waiting");
+    b.trans.textContent = "（翻译失败，检查网络后重说一次）";
+    convStatus("翻译失败，检查一下网络", true);
+    if (conv.continuous) restartContinuousWithLang();
+  });
+}
+
+/* --- listening control --- */
+function stopRecogKeepWanted(){
+  /* pause recognition while TTS plays, without cancelling continuous mode */
+  clearTimeout(restartTimer);
+  if (recog){ try { recog.stop(); } catch(e){} recog = null; }
+  recogWanted = false;
+}
+function startContinuous(){
+  conv.turnSide = null;
+  var ok = startRecog({
+    lang: conv.listenLang, continuous: true,
+    onInterim: function(t){ showInterim(t); },
+    onFinal: function(t){ clearInterim(); processUtterance(t, null); },
+    onState: function(state){
+      if (state === "listening"){ convStatus("在听…谁说话都可以（当前按" + langOf(conv.listenLang).label + "识别）"); setConvUI(); }
+      else if (state === "denied"){
+        conv.continuous = false; setConvUI();
+        convStatus("麦克风权限被拒绝了，请在浏览器设置里允许麦克风", true);
+      } else if (state === "network"){
+        convStatus("语音识别连不上服务，换个网络试试；也可以打字", true);
+      }
+    }
+  });
+  if (!ok){ conv.continuous = false; setConvUI(); }
+}
+function restartContinuousWithLang(){
+  if (!conv.continuous || conv.speaking) return;
+  startContinuous();
+}
+function restartConvIfListening(){
+  if (conv.continuous && !conv.speaking){
+    conv.listenLang = convLang("A");
+    startContinuous();
+  }
+  setConvUI();
+}
+function stopConversation(){
+  conv.continuous = false; conv.turnSide = null; conv.speaking = false;
+  stopRecog(); clearInterim(); convStatus(""); setConvUI();
+}
+$("listenBtn").addEventListener("click", function(){
+  if (conv.continuous){ stopConversation(); toast("已停止监听"); return; }
+  conv.continuous = true;
+  conv.listenLang = convLang("A");
+  setConvUI();
+  startContinuous();
+});
+function turnListen(side){
+  if (conv.turnSide === side){ stopConversation(); return; }
+  conv.continuous = false;
+  conv.turnSide = side;
+  conv.listenLang = convLang(side);
+  setConvUI();
+  var ok = startRecog({
+    lang: convLang(side), continuous: false,
+    onInterim: function(t){ showInterim(t); },
+    onFinal: function(t){
+      clearInterim();
+      conv.turnSide = null; setConvUI();
+      processUtterance(t, side);
+    },
+    onState: function(state){
+      if (state === "listening") convStatus("在听" + (side === "A" ? "你" : "对方") + "说" + langOf(convLang(side)).label + "…");
+      else if (state === "denied"){ conv.turnSide = null; setConvUI(); convStatus("麦克风权限被拒绝了，请在浏览器设置里允许麦克风", true); }
+      else if (state === "network"){ conv.turnSide = null; setConvUI(); convStatus("语音识别连不上服务，换个网络试试；也可以打字", true); }
+      else if (state === "ended-empty"){ conv.turnSide = null; setConvUI(); convStatus("没听清，再点一次", true); }
+    }
+  });
+  if (!ok){ conv.turnSide = null; setConvUI(); }
+}
+$("turnA").addEventListener("click", function(){ turnListen("A"); });
+$("turnB").addEventListener("click", function(){ turnListen("B"); });
+
+var interimEl = null;
+function showInterim(t){
+  if (!interimEl){
+    interimEl = document.createElement("div");
+    interimEl.className = "interim";
+    $("chat").appendChild(interimEl);
+  }
+  interimEl.textContent = "🎙 " + t;
+  interimEl.scrollIntoView({ block: "end" });
+}
+function clearInterim(){ if (interimEl){ interimEl.remove(); interimEl = null; } }
+
+$("clearChat").addEventListener("click", function(){
+  $("chat").innerHTML = '<div class="emptychat" id="emptyChat"><span class="big">💬</span>还没有对话。<br>点下面的「持续监听」，然后随便谁先开口说话。</div>';
+  interimEl = null; convStatus("");
+});
+function sendTyped(side){
+  var v = $("typeInput").value.trim();
+  if (!v){ toast("先打几个字"); return; }
+  $("typeInput").value = "";
+  processUtterance(v, side);
+}
+$("sendA").addEventListener("click", function(){ sendTyped("A"); });
+$("sendB").addEventListener("click", function(){ sendTyped("B"); });
+$("typeInput").addEventListener("keydown", function(e){
+  if (e.key === "Enter") sendTyped("A");
+});
+
+/* ================= fullscreen show ================= */
+var showLang = "en";
+function showBig(text, code){
+  showLang = code;
+  $("showText").textContent = text;
+  $("showOverlay").classList.add("open");
+}
+$("showClose").addEventListener("click", function(){ $("showOverlay").classList.remove("open"); });
+$("showSpeak").addEventListener("click", function(){
+  speak($("showText").textContent, showLang, $("showSpeak"));
+});
+setConvUI();
+</script>
+</body>
+</html>
