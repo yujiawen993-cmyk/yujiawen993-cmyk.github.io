@@ -194,6 +194,12 @@
   .typebar button{border-radius:999px;padding:0 15px;font-weight:700;font-size:14px;min-height:44px;background:var(--card2);border:1px solid var(--line)}
   .typebar button.sendme{background:var(--blue);color:var(--blue-ink);border-color:transparent}
 
+  .exportbtn{
+    margin-left:auto;background:var(--blue);color:var(--blue-ink);border-radius:999px;
+    padding:0 16px;font-weight:700;font-size:14px;min-height:40px;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .exportbtn:active{transform:scale(.97)}
   .banner{
     display:none;background:#fdf0ec;border:1px solid #f3c4b8;color:#8c2f1c;border-radius:14px;
     padding:12px 15px;font-size:14px;line-height:1.6;margin:12px 0;
@@ -318,6 +324,7 @@
       一人说完一句停一下，自动翻译、朗读给对方听，并切到对方的语言听下一句，有来有回。
       中英文混着说也可以，会按中文识别、一起翻译。认错边了点气泡里的「换边」，听错字了点「改文字」；
       也可以点下方「我说 / 对方说」指定下一句是谁说的。朗读译文时点气泡里的「暂停」可以暂停，再点「继续」接着读。
+      聊完点「导出对话」，会生成一个 Word 文件存到本地，里面两种语言各一版。
     </div>
 
     <div class="chat" id="chat">
@@ -330,7 +337,8 @@
 
     <div class="opts">
       <label class="opt"><input type="checkbox" id="autoSpeakConv" checked> 自动朗读译文给对方听</label>
-      <button class="tool" id="clearChat" style="margin-left:auto">清空对话</button>
+      <button class="exportbtn" id="exportChat">⬇ 导出对话</button>
+      <button class="tool" id="clearChat">清空对话</button>
     </div>
 
     <div class="dock">
@@ -1058,6 +1066,7 @@ function detectSide(text){
 }
 
 /* --- chat bubbles：我说的在左边（A），对方说的在右边（B） --- */
+var convEntries = []; /* 按说话顺序存每一句，导出对话时用；气泡改字/换边会同步改到这里 */
 function bubbleWho(b){
   return (b.side === "A" ? "我 · " : "对方 · ") + langOf(b.from).label +
          " → " + langOf(b.to).label;
@@ -1081,6 +1090,7 @@ function addBubble(side, original){
             original:original, translated:"", done:false, editing:false, seq:0,
             from:convLang(side), to:convLang(otherSide(side)) };
   who.textContent = bubbleWho(b);
+  convEntries.push(b);
   orig.onclick = function(){ editBubble(b); };
   row.scrollIntoView({ behavior: "smooth", block: "end" });
   return b;
@@ -1365,6 +1375,7 @@ function showInterim(t){
 function clearInterim(){ if (interimEl){ interimEl.remove(); interimEl = null; } }
 
 $("clearChat").addEventListener("click", function(){
+  convEntries = [];
   $("chat").innerHTML = '<div class="emptychat" id="emptyChat"><span class="big">💬</span>还没有对话。<br>点下面的「持续监听」，然后随便谁先开口说话。<br>你的话在左边，对方的话在右边。</div>';
   interimEl = null; convStatus("");
 });
@@ -1378,6 +1389,192 @@ $("sendA").addEventListener("click", function(){ sendTyped("A"); });
 $("sendB").addEventListener("click", function(){ sendTyped("B"); });
 $("typeInput").addEventListener("keydown", function(e){
   if (e.key === "Enter") sendTyped("A");
+});
+
+/* ================= 导出对话（Word，两种语言各一版） =================
+   按一下生成 .docx 存到本地：第一版全是 A 语言，第二版全是 B 语言，
+   每句都标明是我说的还是对方说的。在浏览器里直接拼 OOXML，
+   不依赖任何外部库，国内网络和离线都能导出。 */
+var EXPORT_LABELS = {
+  "zh-CN":{ version:"中文版", me:"我", them:"对方" },
+  "en":{ version:"English version", me:"Me", them:"Them" },
+  "ja":{ version:"日本語版", me:"私", them:"相手" },
+  "ko":{ version:"한국어 버전", me:"나", them:"상대방" },
+  "fr":{ version:"Version française", me:"Moi", them:"L'autre personne" },
+  "de":{ version:"Deutsche Version", me:"Ich", them:"Die andere Person" },
+  "es":{ version:"Versión en español", me:"Yo", them:"La otra persona" },
+  "ru":{ version:"Русская версия", me:"Я", them:"Собеседник" },
+  "th":{ version:"เวอร์ชันภาษาไทย", me:"ฉัน", them:"อีกฝ่าย" },
+  "vi":{ version:"Bản tiếng Việt", me:"Tôi", them:"Người kia" },
+  "id":{ version:"Versi Bahasa Indonesia", me:"Saya", them:"Lawan bicara" },
+  "ar":{ version:"النسخة العربية", me:"أنا", them:"الطرف الآخر" },
+  "pt":{ version:"Versão em português", me:"Eu", them:"A outra pessoa" },
+  "it":{ version:"Versione italiana", me:"Io", them:"L'altra persona" },
+  "zh-TW":{ version:"繁體中文版", me:"我", them:"對方" }
+};
+function exportLabels(code){
+  return EXPORT_LABELS[code] || { version: langOf(code).label, me:"我", them:"对方" };
+}
+function xmlEsc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+function docxRun(text, opts){
+  opts = opts || {};
+  var rPr = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Microsoft YaHei" w:cs="Calibri"/>' +
+    (opts.bold ? "<w:b/>" : "") +
+    (opts.color ? '<w:color w:val="' + opts.color + '"/>' : "") +
+    '<w:sz w:val="' + (opts.size || 24) + '"/><w:szCs w:val="' + (opts.size || 24) + '"/>';
+  return "<w:r><w:rPr>" + rPr + "</w:rPr>" +
+    '<w:t xml:space="preserve">' + xmlEsc(text) + "</w:t></w:r>";
+}
+function docxPara(runs, opts){
+  opts = opts || {};
+  var pPr = '<w:spacing w:after="' + (opts.after == null ? 160 : opts.after) +
+    '" w:line="360" w:lineRule="auto"/>' +
+    (opts.align ? '<w:jc w:val="' + opts.align + '"/>' : "") +
+    (opts.pageBreakBefore ? "<w:pageBreakBefore/>" : "");
+  return "<w:p><w:pPr>" + pPr + "</w:pPr>" + runs + "</w:p>";
+}
+/* 某一句在指定语言下的文字：原文就是该语言就用原文，否则用译文 */
+function entryTextIn(b, code){
+  if (b.from === code) return b.original;
+  if (b.to === code) return b.translated || b.original;
+  return b.side === "A" ? b.original : (b.translated || b.original);
+}
+function buildConversationDocx(entries, codeA, codeB, when){
+  var pad = function(n){ return (n < 10 ? "0" : "") + n; };
+  var dateStr = when.getFullYear() + "-" + pad(when.getMonth() + 1) + "-" + pad(when.getDate()) +
+    " " + pad(when.getHours()) + ":" + pad(when.getMinutes());
+  var body = "";
+  body += docxPara(docxRun("对话记录 · " + langOf(codeA).label + " / " + langOf(codeB).label,
+    { bold:true, size:36, color:"1450C8" }), { after:80 });
+  body += docxPara(docxRun(dateStr + " · 我说" + langOf(codeA).label +
+    "，对方说" + langOf(codeB).label + " · 共 " + entries.length + " 句",
+    { size:20, color:"68788A" }), { after:320 });
+  [codeA, codeB].forEach(function(code, vi){
+    var lab = exportLabels(code);
+    body += docxPara(docxRun(lab.version, { bold:true, size:30, color:"1450C8" }),
+      { after:200, pageBreakBefore: vi > 0 });
+    entries.forEach(function(b){
+      var speaker = b.side === "A" ? lab.me : lab.them;
+      body += docxPara(
+        docxRun(speaker + "：", { bold:true, size:24, color: b.side === "A" ? "1450C8" : "16222F" }) +
+        docxRun(entryTextIn(b, code), { size:24 }),
+        { after:140 });
+    });
+  });
+  var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+    body +
+    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+    '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="720" w:footer="720" w:gutter="0"/>' +
+    "</w:sectPr></w:body></w:document>";
+  var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+    "</Types>";
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+    "</Relationships>";
+  var enc = new TextEncoder();
+  return zipStore([
+    { name:"[Content_Types].xml", data:enc.encode(contentTypes) },
+    { name:"_rels/.rels", data:enc.encode(rels) },
+    { name:"word/document.xml", data:enc.encode(documentXml) }
+  ]);
+}
+/* 最小 ZIP 打包（不压缩）：.docx 本质就是装着 XML 的 zip */
+var CRC_TABLE = null;
+function crc32(bytes){
+  if (!CRC_TABLE){
+    CRC_TABLE = [];
+    for (var n = 0; n < 256; n++){
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      CRC_TABLE[n] = c >>> 0;
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < bytes.length; i++)
+    crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files){
+  var enc = new TextEncoder();
+  var now = new Date();
+  var dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) |
+                ((Math.floor(now.getSeconds() / 2)) & 31);
+  var dosDate = (((Math.max(0, now.getFullYear() - 1980)) & 127) << 9) |
+                (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+  var chunks = [], central = [], offset = 0;
+  files.forEach(function(f){
+    var name = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+    var local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true); /* 文件名 UTF-8 */
+    local.setUint16(8, 0, true);      /* store，不压缩 */
+    local.setUint16(10, dosTime, true);
+    local.setUint16(12, dosDate, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, size, true);
+    local.setUint32(22, size, true);
+    local.setUint16(26, name.length, true);
+    local.setUint16(28, 0, true);
+    chunks.push(new Uint8Array(local.buffer), name, f.data);
+    var cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true);
+    cen.setUint16(4, 20, true);
+    cen.setUint16(6, 20, true);
+    cen.setUint16(8, 0x0800, true);
+    cen.setUint16(10, 0, true);
+    cen.setUint16(12, dosTime, true);
+    cen.setUint16(14, dosDate, true);
+    cen.setUint32(16, crc, true);
+    cen.setUint32(20, size, true);
+    cen.setUint32(24, size, true);
+    cen.setUint16(28, name.length, true);
+    cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), name);
+    offset += 30 + name.length + size;
+  });
+  var centralSize = central.reduce(function(s, c){ return s + c.length; }, 0);
+  var end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, offset, true);
+  return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]),
+    { type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+$("exportChat").addEventListener("click", function(){
+  if (!convEntries.length){ toast("还没有对话，先聊几句再导出"); return; }
+  if (convEntries.some(function(b){ return !b.done; })){
+    toast("还有句子正在翻译，等翻译完再导出"); return;
+  }
+  var now = new Date();
+  var pad = function(n){ return (n < 10 ? "0" : "") + n; };
+  var fileName = "对话记录-" + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
+    "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".docx";
+  try {
+    var blob = buildConversationDocx(convEntries, convLang("A"), convLang("B"), now);
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    toast("已导出 Word 文件：" + fileName + "（两种语言各一版）");
+  } catch(e){
+    toast("导出失败了，再点一次试试");
+  }
 });
 
 /* ================= fullscreen show ================= */
