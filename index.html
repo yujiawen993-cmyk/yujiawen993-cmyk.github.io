@@ -209,7 +209,7 @@
     text-decoration:underline;text-underline-offset:3px;min-height:36px;text-align:left;
   }
 
-  /* fullscreen show（类名别叫 .show：暂停条/提示/横幅都用 .show 表示显示，会撞名撑满全屏） */
+  /* fullscreen show（类名别叫 .show：提示/横幅都用 .show 表示显示，会撞名撑满全屏） */
   .bigshow{
     position:fixed;inset:0;background:var(--card);z-index:50;display:none;flex-direction:column;
     padding:22px;gap:18px;
@@ -221,27 +221,6 @@
   .bigshow .rowbtns .spk{background:var(--blue);color:var(--blue-ink);border-color:transparent}
   .bigshow .rowbtns button.playing{background:var(--green);color:#fff;border-color:transparent}
   .bigshow .rowbtns button.paused{background:#b97a0c;color:#fff;border-color:transparent}
-
-  /* 朗读控制条：朗读时浮在下方，随时能暂停/继续/停止 */
-  .speechbar{
-    position:fixed;left:50%;top:auto;right:auto;z-index:70;display:none;gap:6px;align-items:center;
-    flex-direction:row;flex-wrap:nowrap;width:fit-content;height:auto;
-    bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-    transform:translateX(-50%);
-    background:var(--ink);color:var(--bg);border-radius:999px;padding:5px;
-    box-shadow:0 10px 30px rgba(10,25,45,.35);max-width:calc(100vw - 24px);
-  }
-  body.conv-mode .speechbar{bottom:calc(172px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  body.show-open .speechbar{bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  .speechbar.show{display:flex;animation:speechbar-in .25s ease}
-  @keyframes speechbar-in{from{transform:translateX(-50%) translateY(16px);opacity:0}
-                          to{transform:translateX(-50%) translateY(0);opacity:1}}
-  .speechbar button{border-radius:999px;font-weight:750;font-size:15px;min-height:44px;white-space:nowrap}
-  .speechbar button:active{transform:scale(.97)}
-  #speechPauseBtn{background:#b97a0c;color:#fff;padding:9px 18px}
-  .speechbar.paused #speechPauseBtn{background:var(--green)}
-  #speechStopBtn{background:rgba(127,150,180,.28);color:inherit;padding:9px 14px}
-  @media (prefers-reduced-motion: reduce){.speechbar.show{animation:none}}
 
   .toast{
     position:fixed;left:50%;bottom:calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
@@ -263,7 +242,7 @@
     <button id="tabSingle" class="on" role="tab" aria-selected="true">单句翻译</button>
     <button id="tabConv" role="tab" aria-selected="false">双向对话</button>
   </div>
-  <p class="tagline" id="tagline">说一句、打一句，马上翻译并朗读出来。朗读时点「暂停朗读」可以暂停、再点「继续朗读」接着读；点译文旁的「大字」可以举给对方看。</p>
+  <p class="tagline" id="tagline">说一句、打一句，马上翻译并朗读出来。朗读时再点一下朗读按钮可以暂停、再点「继续」接着读；点译文旁的「大字」可以举给对方看。</p>
 
   <div class="banner" id="banner"></div>
 
@@ -338,7 +317,7 @@
       <b>你说的在左边（蓝色），对方说的在右边。</b>把手机放在两人中间，点中间的<b>「持续监听」</b>后就不用再按按钮：
       一人说完一句停一下，自动翻译、朗读给对方听，并切到对方的语言听下一句，有来有回。
       中英文混着说也可以，会按中文识别、一起翻译。认错边了点气泡里的「换边」，听错字了点「改文字」；
-      也可以点下方「我说 / 对方说」指定下一句是谁说的。朗读译文时点「暂停朗读」可以暂停，再点「继续朗读」接着读。
+      也可以点下方「我说 / 对方说」指定下一句是谁说的。朗读译文时点气泡里的「暂停」可以暂停，再点「继续」接着读。
     </div>
 
     <div class="chat" id="chat">
@@ -375,10 +354,6 @@
     <button class="spk" id="showSpeak">🔊 朗读</button>
     <button id="showClose">关闭</button>
   </div>
-</div>
-<div class="speechbar" id="speechBar" role="group" aria-label="朗读控制">
-  <button id="speechPauseBtn" aria-label="暂停朗读">⏸ 暂停朗读</button>
-  <button id="speechStopBtn" aria-label="停止朗读">⏹ 停止</button>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -548,12 +523,9 @@ function splitSpeechChunks(text){
   return chunks.length ? chunks : [String(text)];
 }
 function updateSpeechUI(){
-  var cur = currentSpeech, bar = $("speechBar");
-  bar.classList.toggle("show", !!cur);
-  bar.classList.toggle("paused", !!(cur && cur.state === "paused"));
+  /* 暂停/继续只做在词条（气泡/卡片）的朗读按钮上，不再额外浮一条控制条 */
+  var cur = currentSpeech;
   var paused = !!(cur && cur.state === "paused");
-  $("speechPauseBtn").textContent = paused ? "▶ 继续朗读" : "⏸ 暂停朗读";
-  $("speechPauseBtn").setAttribute("aria-label", paused ? "继续朗读" : "暂停朗读");
   if (cur && cur.btn){
     cur.btn.textContent = paused ? "▶ 继续" : "⏸ 暂停";
     cur.btn.classList.toggle("playing", cur.state === "speaking");
@@ -639,7 +611,7 @@ function toggleSpeechPause(){
     speechSynthesis.cancel();
     updateSpeechUI();
     if (mode === "conv" && typeof conv !== "undefined" && conv.speaking)
-      convStatus("朗读已暂停，点「继续朗读」接着读给对方听");
+      convStatus("朗读已暂停，点气泡里的「继续」接着读给对方听");
   } else if (cur.state === "paused"){
     cur.state = "speaking";
     updateSpeechUI();
@@ -648,16 +620,6 @@ function toggleSpeechPause(){
     speakChunk(); /* 从暂停时那一句的开头接着读 */
   }
 }
-function stopSpeech(){
-  var cur = currentSpeech;
-  if (!cur) return;
-  cur.state = "stopped";
-  cur.seq = ++speechSeq;
-  speechSynthesis.cancel();
-  finalizeSpeech(true); /* 读完的回调照常走：对话模式会恢复监听 */
-}
-$("speechPauseBtn").addEventListener("click", toggleSpeechPause);
-$("speechStopBtn").addEventListener("click", stopSpeech);
 document.querySelectorAll(".rate button").forEach(function(b){
   b.addEventListener("click", function(){
     document.querySelectorAll(".rate button").forEach(function(x){ x.classList.remove("on"); });
@@ -812,7 +774,6 @@ function launchRecog(){
 var mode = "single";
 function setMode(m){
   mode = m;
-  document.body.classList.toggle("conv-mode", m === "conv");
   $("tabSingle").classList.toggle("on", m === "single");
   $("tabConv").classList.toggle("on", m === "conv");
   $("tabSingle").setAttribute("aria-selected", m === "single");
@@ -820,7 +781,7 @@ function setMode(m){
   $("paneSingle").classList.toggle("hidden", m !== "single");
   $("paneConv").classList.toggle("hidden", m !== "conv");
   $("tagline").textContent = m === "single"
-    ? "说一句、打一句，马上翻译并朗读出来。朗读时点「暂停朗读」可以暂停、再点「继续朗读」接着读；点译文旁的「大字」可以举给对方看。"
+    ? "说一句、打一句，马上翻译并朗读出来。朗读时再点一下朗读按钮可以暂停、再点「继续」接着读；点译文旁的「大字」可以举给对方看。"
     : "你说的在左边、对方说的在右边，轮流说话自动翻译并朗读给对方听。";
   if (m === "single") stopConversation();
   else stopSingleMic();
@@ -972,7 +933,7 @@ function addHistory(src, from, dst, to){
     item.addEventListener("click", function(){
       $("srcLang").value = h.from; $("dstLang").value = h.to; syncSingleLabels();
       $("input").value = h.src; doTranslate(false);
-      speak(h.dst, h.to, null);
+      speak(h.dst, h.to, sp);
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     box.appendChild(item);
@@ -1258,10 +1219,10 @@ function pumpUtterances(){
           setConvUI();
           pumpUtterances();
         };
-        /* 若是被另一段朗读顶掉的，等那段读完（或停掉）再恢复监听，
+        /* 若是被另一段朗读顶掉的，等那段读完再恢复监听，
            免得把朗读声自己听进去。暂停期间不会走到这里，监听保持暂停。 */
         if (isSpeechBusy()){
-          convStatus("朗读中…点下方按钮可以暂停");
+          convStatus("朗读中…");
           whenSpeechIdle(resume);
         } else resume();
         setConvUI();
@@ -1425,11 +1386,9 @@ function showBig(text, code){
   showLang = code;
   $("showText").textContent = text;
   $("showOverlay").classList.add("open");
-  document.body.classList.add("show-open");
 }
 $("showClose").addEventListener("click", function(){
   $("showOverlay").classList.remove("open");
-  document.body.classList.remove("show-open");
 });
 $("showSpeak").addEventListener("click", function(){
   speak($("showText").textContent, showLang, $("showSpeak"));
