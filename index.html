@@ -209,37 +209,38 @@
     text-decoration:underline;text-underline-offset:3px;min-height:36px;text-align:left;
   }
 
-  /* fullscreen show */
-  .show{
+  /* fullscreen show（类名别叫 .show：暂停条/提示/横幅都用 .show 表示显示，会撞名撑满全屏） */
+  .bigshow{
     position:fixed;inset:0;background:var(--card);z-index:50;display:none;flex-direction:column;
     padding:22px;gap:18px;
   }
-  .show.open{display:flex}
-  .show .txt{flex:1;display:grid;place-items:center;text-align:center;font-size:clamp(34px,9vw,64px);font-weight:750;line-height:1.4;word-break:break-word;overflow:auto}
-  .show .rowbtns{display:flex;gap:10px;justify-content:center;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-  .show .rowbtns button{border-radius:999px;padding:13px 26px;font-weight:700;font-size:16px;background:var(--card2);border:1px solid var(--line)}
-  .show .rowbtns .spk{background:var(--blue);color:var(--blue-ink);border-color:transparent}
-  .show .rowbtns button.playing{background:var(--green);color:#fff;border-color:transparent}
-  .show .rowbtns button.paused{background:#b97a0c;color:#fff;border-color:transparent}
+  .bigshow.open{display:flex}
+  .bigshow .txt{flex:1;display:grid;place-items:center;text-align:center;font-size:clamp(34px,9vw,64px);font-weight:750;line-height:1.4;word-break:break-word;overflow:auto}
+  .bigshow .rowbtns{display:flex;gap:10px;justify-content:center;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  .bigshow .rowbtns button{border-radius:999px;padding:13px 26px;font-weight:700;font-size:16px;background:var(--card2);border:1px solid var(--line)}
+  .bigshow .rowbtns .spk{background:var(--blue);color:var(--blue-ink);border-color:transparent}
+  .bigshow .rowbtns button.playing{background:var(--green);color:#fff;border-color:transparent}
+  .bigshow .rowbtns button.paused{background:#b97a0c;color:#fff;border-color:transparent}
 
   /* 朗读控制条：朗读时浮在下方，随时能暂停/继续/停止 */
   .speechbar{
-    position:fixed;left:50%;z-index:70;display:none;gap:8px;align-items:center;
+    position:fixed;left:50%;top:auto;right:auto;z-index:70;display:none;gap:6px;align-items:center;
+    flex-direction:row;flex-wrap:nowrap;width:fit-content;height:auto;
     bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     transform:translateX(-50%);
-    background:var(--ink);color:var(--bg);border-radius:999px;padding:7px;
-    box-shadow:0 10px 30px rgba(10,25,45,.35);max-width:94vw;
+    background:var(--ink);color:var(--bg);border-radius:999px;padding:5px;
+    box-shadow:0 10px 30px rgba(10,25,45,.35);max-width:calc(100vw - 24px);
   }
   body.conv-mode .speechbar{bottom:calc(172px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   body.show-open .speechbar{bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .speechbar.show{display:flex;animation:speechbar-in .25s ease}
   @keyframes speechbar-in{from{transform:translateX(-50%) translateY(16px);opacity:0}
                           to{transform:translateX(-50%) translateY(0);opacity:1}}
-  .speechbar button{border-radius:999px;font-weight:750;font-size:16px;min-height:48px;white-space:nowrap}
+  .speechbar button{border-radius:999px;font-weight:750;font-size:15px;min-height:44px;white-space:nowrap}
   .speechbar button:active{transform:scale(.97)}
-  #speechPauseBtn{background:#b97a0c;color:#fff;padding:11px 22px}
+  #speechPauseBtn{background:#b97a0c;color:#fff;padding:9px 18px}
   .speechbar.paused #speechPauseBtn{background:var(--green)}
-  #speechStopBtn{background:rgba(127,150,180,.28);color:inherit;padding:11px 16px}
+  #speechStopBtn{background:rgba(127,150,180,.28);color:inherit;padding:9px 14px}
   @media (prefers-reduced-motion: reduce){.speechbar.show{animation:none}}
 
   .toast{
@@ -368,7 +369,7 @@
   </section>
 </div>
 
-<div class="show" id="showOverlay" role="dialog" aria-label="大字展示">
+<div class="bigshow" id="showOverlay" role="dialog" aria-label="大字展示">
   <div class="txt" id="showText"></div>
   <div class="rowbtns">
     <button class="spk" id="showSpeak">🔊 朗读</button>
