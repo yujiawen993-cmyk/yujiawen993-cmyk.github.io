@@ -503,31 +503,48 @@ var speakingBtn = null;
    继续 = 从这一句开头接着读。iPhone 上 speechSynthesis.pause()
    基本不起作用，这样切句暂停在所有浏览器上都靠得住。 */
 var currentSpeech = null, speechSeq = 0, speechIdleWaiters = [], replacingSpeech = false;
-/* iPhone 上 speechSynthesis 有个大坑：第一次朗读必须发生在用户点按的
-   那一刻，之后异步调用（比如翻译接口回来再播）才会被放行；没解锁就
-   直接异步 speak()，系统会一声不吭地吞掉——勾了自动朗读也没声音，
-   就是这个原因。所以在用户第一次点按页面时，先悄悄播一句无声的
-   把朗读解锁，之后的自动朗读就能正常出声了。 */
-var ttsUnlocked = false, ttsPriming = false;
-function unlockTTS(){
-  if (!window.speechSynthesis || ttsUnlocked || ttsPriming) return;
-  loadVoices();
-  if (currentSpeech){
-    if (speechSynthesis.speaking || speechSynthesis.pending) ttsUnlocked = true;
-    return;
-  }
-  ttsPriming = true;
-  try {
-    var u = new SpeechSynthesisUtterance(" ");
-    u.volume = 0;
-    u.onend = function(){ ttsPriming = false; ttsUnlocked = true; };
-    u.onerror = function(){ ttsPriming = false; };
-    speechSynthesis.speak(u);
-    /* 有些浏览器无声句不触发回调，别让它一直挡着重试 */
-    setTimeout(function(){ if (ttsPriming){ ttsPriming = false; ttsUnlocked = true; } }, 1500);
-  } catch(e){ ttsPriming = false; }
+/* iPhone 上 speechSynthesis 有个大坑：朗读必须先在用户点按的那一刻
+   真正播过一次，之后异步调用（比如翻译接口回来再播）才会被放行；
+   没解锁就直接异步 speak()，系统会一声不吭地吞掉——勾了自动朗读
+   也没声音，就是这个原因。上一版在 pointerdown 时播一句空格想解锁，
+   但 iPhone 不认 pointerdown 这一刻、空格句也可能被系统直接优化掉，
+   等于没解锁。所以改成：在 click 的那一刻播一个真实的短音节
+   （音量 0，听不见），并且每次点「持续监听 / 我说 / 对方说 / 麦克风」
+   开始说话前都重新解锁一次——用过语音识别之后，iPhone 有时会把
+   之前的解锁作废，只靠第一次点按不够。 */
+var ttsUnlocked = false, ttsPrimer = null;
+function needsTTSPrime(){
+  /* 只有 iPhone 和 Safari 有这个限制；安卓/桌面异步朗读本来就放行，
+     在那边播解锁句反而可能听见一声或堵住队列，所以不播 */
+  return isIOS || (/Safari\//.test(UA) && !/Chrome|Chromium|Edg/.test(UA));
 }
-document.addEventListener("pointerdown", unlockTTS, true);
+function unlockTTS(force){
+  if (!window.speechSynthesis) return;
+  loadVoices();
+  if (currentSpeech){ ttsUnlocked = true; return; }
+  if (ttsUnlocked && !force) return;
+  if (!needsTTSPrime()){ ttsUnlocked = true; return; }
+  if (ttsPrimer) return; /* 上一句解锁音还没播完，别叠着播 */
+  try {
+    var u = new SpeechSynthesisUtterance("好");
+    u.lang = "zh-CN"; u.volume = 0; u.rate = 1;
+    ttsPrimer = u;
+    u.onend = u.onerror = function(){ if (ttsPrimer === u) ttsPrimer = null; };
+    speechSynthesis.speak(u);
+    ttsUnlocked = true;
+    /* 解锁音要是卡在队列里不结束，会堵住后面真正的朗读；
+       600ms 后还没播完就清掉它（解锁在 speak() 调用那一刻已经生效） */
+    setTimeout(function(){
+      if (ttsPrimer === u){
+        ttsPrimer = null;
+        if (!currentSpeech && (speechSynthesis.speaking || speechSynthesis.pending)){
+          try { speechSynthesis.cancel(); } catch(e){}
+        }
+      }
+    }, 600);
+  } catch(e){ ttsPrimer = null; }
+}
+document.addEventListener("click", function(){ unlockTTS(false); }, true);
 function isSpeechBusy(){ return !!currentSpeech || replacingSpeech; }
 function whenSpeechIdle(fn){
   if (!isSpeechBusy()) fn();
@@ -570,7 +587,7 @@ function finalizeSpeech(callDone){
   if (!cur) return;
   currentSpeech = null;
   speechSeq++;
-  clearTimeout(cur.timer);
+  clearTimeout(cur.timer); clearTimeout(cur.watchTimer);
   if (cur.btn){
     cur.btn.textContent = cur.btnLabel;
     cur.btn.classList.remove("playing", "paused");
@@ -600,9 +617,13 @@ function speakChunk(){
   if (v) u.voice = v;
   var advance = function(){
     if (currentSpeech !== cur || cur.seq !== seq || cur.state !== "speaking") return;
-    clearTimeout(cur.timer);
-    cur.idx++;
+    clearTimeout(cur.timer); clearTimeout(cur.watchTimer);
+    cur.idx++; cur.retries = 0;
     speakChunk();
+  };
+  cur.started = false;
+  u.onstart = function(){
+    if (currentSpeech === cur && cur.seq === seq) cur.started = true;
   };
   u.onend = advance;
   u.onerror = function(e){
@@ -613,10 +634,29 @@ function speakChunk(){
     advance();
   };
   cur.utterance = u; /* 留住引用，免得被回收后回调丢失 */
-  /* iOS 上 cancel() 后合成器常卡在 paused 状态，不 resume 后面的
-     朗读就永远不出声；这里播之前先把它唤醒 */
-  try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch(e){}
+  /* iOS 上 cancel() 后合成器常卡在 paused 状态，而且 paused 标志
+     还不一定如实反映；播之前无条件 resume 一次把它唤醒 */
+  try { speechSynthesis.resume(); } catch(e){}
   speechSynthesis.speak(u);
+  /* 自动朗读被系统吞掉时，合成器会立刻回到空闲、且不触发任何回调。
+     900ms 后还没开始播、合成器又是空闲的，就说明这一句被吞了：
+     清掉队列重试一次；再不行就明确告诉用户点按钮，别一声不吭。 */
+  clearTimeout(cur.watchTimer);
+  cur.watchTimer = setTimeout(function(){
+    if (currentSpeech !== cur || cur.seq !== seq || cur.state !== "speaking" || cur.started) return;
+    if (speechSynthesis.speaking || speechSynthesis.pending) return; /* 还在排队/播放，别打扰 */
+    if (cur.retries < 1){
+      cur.retries++;
+      try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch(e){}
+      clearTimeout(cur.timer);
+      cur.timer = setTimeout(function(){
+        if (currentSpeech === cur && cur.state === "speaking") speakChunk();
+      }, 250);
+    } else {
+      toast("朗读没能自动播放，点一下「朗读译文」试试");
+      advance();
+    }
+  }, 900);
   /* iOS 有时不触发 onend；读完时长后若已空闲就推进到下一句 */
   clearTimeout(cur.timer);
   var check = function(){
@@ -641,7 +681,8 @@ function speak(text, code, btn, onDone, forceNew){
   var cur = {
     chunks: splitSpeechChunks(text), idx: 0, code: code,
     btn: btn || null, btnLabel: btn ? btn.textContent : "",
-    onDone: onDone || null, state: "speaking", seq: 0, timer: null, utterance: null
+    onDone: onDone || null, state: "speaking", seq: 0, timer: null, watchTimer: null,
+    utterance: null, started: false, retries: 0
   };
   currentSpeech = cur;
   speakingBtn = btn || null;
@@ -651,7 +692,7 @@ function speak(text, code, btn, onDone, forceNew){
     /* cancel() 后立刻 speak()，iOS 会把新一句一起吞掉；隔一小会儿再播 */
     cur.timer = setTimeout(function(){
       if (currentSpeech === cur && cur.state === "speaking") speakChunk();
-    }, 160);
+    }, isIOS ? 350 : 160);
   } else speakChunk();
 }
 function toggleSpeechPause(){
@@ -660,7 +701,7 @@ function toggleSpeechPause(){
   if (cur.state === "speaking"){
     cur.state = "paused";
     cur.seq = ++speechSeq; /* 让 cancel 触发的回调失效，不会误推进 */
-    clearTimeout(cur.timer);
+    clearTimeout(cur.timer); clearTimeout(cur.watchTimer);
     speechSynthesis.cancel();
     updateSpeechUI();
     if (mode === "conv" && typeof conv !== "undefined" && conv.speaking)
@@ -759,7 +800,7 @@ function launchRecog(){
   r.interimResults = true;
   r.continuous = !!recogOpts.continuous;
   r.maxAlternatives = 1;
-  var gotFinal = false, started = false;
+  var gotFinal = false, started = false, lastInterim = "";
   /* 点了麦克风却迟迟不启动（无 onstart 也无报错）时，别让用户干等 */
   var watchdog = setTimeout(function(){
     if (started || recog !== r || !recogOpts) return;
@@ -784,9 +825,9 @@ function launchRecog(){
     }
     if (interim && recogOpts.onInterim) recogOpts.onInterim(interim);
     if (finalText.trim()){
-      gotFinal = true;
+      gotFinal = true; lastInterim = "";
       if (recogOpts.onFinal) recogOpts.onFinal(finalText.trim());
-    }
+    } else if (interim) lastInterim = interim;
   };
   r.onerror = function(ev){
     clearTimeout(watchdog);
@@ -811,11 +852,27 @@ function launchRecog(){
     clearTimeout(watchdog);
     if (recog === r) recog = null;
     if (!recogWanted || !recogOpts) return;
+    if (recog && recog !== r) return; /* 已有新一轮识别在跑，旧的结束事件别再重启 */
+    /* iPhone 上识别常常只给临时文字、不给最终结果就结束了，文字明明
+       已经识别出来了却不翻译、不朗读，就是卡在这里。结束时把最后的
+       临时文字当成说完的一句送出去，自动翻译（勾了自动朗读还会朗读）。 */
     if (recogOpts.continuous){
+      if (lastInterim.trim() && recogOpts.onFinal){
+        var t = lastInterim.trim(); lastInterim = "";
+        recogOpts.onFinal(t);
+        if (recog && recog !== r) return; /* 上面已经切到新语言重新听了 */
+        /* 双向对话正在翻译/朗读这一句时先别重启识别，
+           等朗读完由对话那边恢复监听，免得和朗读抢音频通道 */
+        if (mode === "conv" && (conv.speaking || utteranceBusy)) return;
+      }
       /* keep listening (also covers iOS ending after each utterance) */
       restartTimer = setTimeout(launchRecog, 300);
     } else {
       recogWanted = false;
+      if (!gotFinal && lastInterim.trim() && recogOpts.onFinal){
+        gotFinal = true;
+        recogOpts.onFinal(lastInterim.trim());
+      }
       if (recogOpts.onState) recogOpts.onState(gotFinal ? "done" : "ended-empty");
     }
   };
@@ -908,7 +965,7 @@ $("bigBtn").addEventListener("click", function(){
 });
 
 /* single mic */
-var singleMicOn = false;
+var singleMicOn = false, singleMicSnapshot = "";
 function setSingleMicUI(on, hint){
   singleMicOn = on;
   $("micBtn").classList.toggle("rec", on);
@@ -934,10 +991,18 @@ $("input").addEventListener("blur", function(e){
   dictateArmed = false;
 });
 $("micBtn").addEventListener("click", function(){
-  unlockTTS();
-  if (singleMicOn){ stopRecog(); setSingleMicUI(false, "说完自动翻译"); return; }
+  unlockTTS(true); /* 开始说话前在点按这一刻重新解锁朗读 */
+  if (singleMicOn){
+    stopRecog(); setSingleMicUI(false, "说完自动翻译");
+    /* 自己点停时识别的最终结果可能还没回来，但文字已经识别出来了，
+       直接拿它自动翻译（勾了自动朗读还会朗读），别让用户再点一次 */
+    if ($("input").value.trim() && $("input").value !== singleMicSnapshot)
+      doTranslate($("autoSpeakSingle").checked);
+    return;
+  }
   if (!SR){ focusDictate($("input")); return; }
   hideBanner();
+  singleMicSnapshot = $("input").value;
   setSingleMicUI(true, "正在打开麦克风…");
   var base = "";
   var ok = startRecog({
@@ -1252,10 +1317,14 @@ function processUtterance(text, forcedSide){
   if (!text) return;
   var side = forcedSide || detectSide(text);
   var b = addBubble(side, text);
-  /* 说完一句立刻切到对方的语言听下一句，不等翻译和朗读 */
   conv.listenLang = b.to;
   conv.forcedNextSide = null;
-  if (conv.continuous && !conv.speaking) restartContinuousWithLang();
+  /* 勾了自动朗读时先不要重启识别：识别和朗读在 iPhone 上抢同一个
+     音频通道，刚重启识别又马上停掉朗读，译文经常被系统吞掉没声音。
+     等这一句翻译+朗读完，再按对方的语言恢复监听，轮流说正好。
+     没勾自动朗读时照旧立刻切到对方语言听下一句。 */
+  if (conv.continuous && !conv.speaking && !$("autoSpeakConv").checked)
+    restartContinuousWithLang();
   setConvUI();
   utteranceQueue.push(b);
   pumpUtterances();
@@ -1273,9 +1342,17 @@ function pumpUtterances(){
     if ($("autoSpeakConv").checked && r.text){
       conv.speaking = true;
       convStatus("朗读译文给对方听…");
-      /* 朗读时暂停识别，免得把译文自己听进去；读完按当前预期语言恢复 */
-      if (conv.continuous) stopRecogKeepWanted();
-      speak(r.text, b.to, btn, function(){
+      /* 朗读时暂停识别，免得把译文自己听进去；读完按当前预期语言恢复。
+         停掉识别后稍等一下再播，让 iPhone 的音频通道切回来，
+         紧接着播经常被吞掉、没声音。 */
+      stopRecogKeepWanted();
+      setTimeout(function(){
+        if (seq !== b.seq){ /* 等待期间这句被改/换边了，别把队列卡住 */
+          conv.speaking = false; utteranceBusy = false;
+          if (conv.continuous && !recog) startContinuous();
+          pumpUtterances(); return;
+        }
+        speak(r.text, b.to, btn, function(){
         conv.speaking = false;
         utteranceBusy = false;
         var resume = function(){
@@ -1291,9 +1368,12 @@ function pumpUtterances(){
           whenSpeechIdle(resume);
         } else resume();
         setConvUI();
-      }, true);
+        }, true);
+      }, isIOS ? 350 : 80);
     } else {
       utteranceBusy = false;
+      /* 没自动朗读（或译文为空）时，若识别已经停了就恢复监听 */
+      if (conv.continuous && !recog) startContinuous();
       convStatus(conv.continuous ? listeningStatus() : "");
       pumpUtterances();
     }
@@ -1305,6 +1385,7 @@ function pumpUtterances(){
       convStatus("翻译失败，检查一下网络", true);
     }
     utteranceBusy = false;
+    if (conv.continuous && !conv.speaking && !recog) startContinuous();
     pumpUtterances();
   });
 }
@@ -1361,8 +1442,14 @@ function stopConversation(){
   stopRecog(); clearInterim(); convStatus(""); setConvUI();
 }
 $("listenBtn").addEventListener("click", function(){
-  unlockTTS();
-  if (conv.continuous){ stopConversation(); toast("已停止监听"); return; }
+  unlockTTS(true); /* 开始说话前在点按这一刻重新解锁朗读 */
+  if (conv.continuous){
+    /* 停止时若有一句已经识别出文字、还没送出去，照样翻译朗读 */
+    var pending = convInterimText.trim(), pendingSide = conv.forcedNextSide;
+    stopConversation(); toast("已停止监听");
+    if (pending) processUtterance(pending, pendingSide);
+    return;
+  }
   if (!SR){ showBanner(micUnsupportedMsg(), true); focusDictate($("typeInput")); return; }
   hideBanner();
   conv.continuous = true;
@@ -1373,7 +1460,7 @@ $("listenBtn").addEventListener("click", function(){
   startContinuous();
 });
 function turnListen(side){
-  unlockTTS();
+  unlockTTS(true); /* 开始说话前在点按这一刻重新解锁朗读 */
   /* 持续监听中点「我说/对方说」：不打断监听，只指定下一句是谁说的，
      并立刻切到那种语言识别（顺序乱了、连说两句时用这个纠正） */
   if (conv.continuous){
@@ -1386,7 +1473,12 @@ function turnListen(side){
     toast(side === "A" ? "下一句按你说的听" : "下一句按对方说的听");
     return;
   }
-  if (conv.turnSide === side){ stopConversation(); return; }
+  if (conv.turnSide === side){
+    var pending = convInterimText.trim();
+    stopConversation();
+    if (pending) processUtterance(pending, side);
+    return;
+  }
   if (!SR){ showBanner(micUnsupportedMsg(), true); focusDictate($("typeInput")); return; }
   hideBanner();
   conv.continuous = false;
@@ -1416,8 +1508,9 @@ function turnListen(side){
 $("turnA").addEventListener("click", function(){ turnListen("A"); });
 $("turnB").addEventListener("click", function(){ turnListen("B"); });
 
-var interimEl = null;
+var interimEl = null, convInterimText = "";
 function showInterim(t){
+  convInterimText = t;
   var empty = $("emptyChat"); if (empty) empty.remove();
   if (!interimEl){
     interimEl = document.createElement("div");
@@ -1429,7 +1522,10 @@ function showInterim(t){
   interimEl.textContent = "🎙 " + (s === "A" ? "我：" : "对方：") + t;
   interimEl.scrollIntoView({ block: "end" });
 }
-function clearInterim(){ if (interimEl){ interimEl.remove(); interimEl = null; } }
+function clearInterim(){
+  convInterimText = "";
+  if (interimEl){ interimEl.remove(); interimEl = null; }
+}
 
 $("clearChat").addEventListener("click", function(){
   convEntries = [];
@@ -1437,7 +1533,7 @@ $("clearChat").addEventListener("click", function(){
   interimEl = null; convStatus("");
 });
 function sendTyped(side){
-  unlockTTS(); /* 回车发送没有 pointerdown，这里补上解锁 */
+  unlockTTS(true); /* 回车发送没有 click，这里补上解锁 */
   var v = $("typeInput").value.trim();
   if (!v){ toast("先打几个字"); return; }
   $("typeInput").value = "";
