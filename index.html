@@ -294,7 +294,7 @@
     </div>
 
     <div class="opts">
-      <label class="opt"><input type="checkbox" id="autoSpeakSingle" checked> 语音输入后自动朗读译文</label>
+      <label class="opt"><input type="checkbox" id="autoSpeakSingle" checked> 说完或输入完自动朗读译文</label>
       <span class="rate">语速
         <button data-rate="0.72">慢一点</button>
         <button data-rate="0.95" class="on">正常</button>
@@ -503,6 +503,31 @@ var speakingBtn = null;
    继续 = 从这一句开头接着读。iPhone 上 speechSynthesis.pause()
    基本不起作用，这样切句暂停在所有浏览器上都靠得住。 */
 var currentSpeech = null, speechSeq = 0, speechIdleWaiters = [], replacingSpeech = false;
+/* iPhone 上 speechSynthesis 有个大坑：第一次朗读必须发生在用户点按的
+   那一刻，之后异步调用（比如翻译接口回来再播）才会被放行；没解锁就
+   直接异步 speak()，系统会一声不吭地吞掉——勾了自动朗读也没声音，
+   就是这个原因。所以在用户第一次点按页面时，先悄悄播一句无声的
+   把朗读解锁，之后的自动朗读就能正常出声了。 */
+var ttsUnlocked = false, ttsPriming = false;
+function unlockTTS(){
+  if (!window.speechSynthesis || ttsUnlocked || ttsPriming) return;
+  loadVoices();
+  if (currentSpeech){
+    if (speechSynthesis.speaking || speechSynthesis.pending) ttsUnlocked = true;
+    return;
+  }
+  ttsPriming = true;
+  try {
+    var u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    u.onend = function(){ ttsPriming = false; ttsUnlocked = true; };
+    u.onerror = function(){ ttsPriming = false; };
+    speechSynthesis.speak(u);
+    /* 有些浏览器无声句不触发回调，别让它一直挡着重试 */
+    setTimeout(function(){ if (ttsPriming){ ttsPriming = false; ttsUnlocked = true; } }, 1500);
+  } catch(e){ ttsPriming = false; }
+}
+document.addEventListener("pointerdown", unlockTTS, true);
 function isSpeechBusy(){ return !!currentSpeech || replacingSpeech; }
 function whenSpeechIdle(fn){
   if (!isSpeechBusy()) fn();
@@ -579,7 +604,18 @@ function speakChunk(){
     cur.idx++;
     speakChunk();
   };
-  u.onend = advance; u.onerror = advance;
+  u.onend = advance;
+  u.onerror = function(e){
+    /* 真出错（不是被暂停/顶掉取消的）就告诉用户，别一声不吭 */
+    if (e && e.error && e.error !== "interrupted" && e.error !== "canceled" &&
+        currentSpeech === cur && cur.seq === seq && cur.state === "speaking")
+      toast("朗读没能启动，点「朗读译文」再试一次");
+    advance();
+  };
+  cur.utterance = u; /* 留住引用，免得被回收后回调丢失 */
+  /* iOS 上 cancel() 后合成器常卡在 paused 状态，不 resume 后面的
+     朗读就永远不出声；这里播之前先把它唤醒 */
+  try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch(e){}
   speechSynthesis.speak(u);
   /* iOS 有时不触发 onend；读完时长后若已空闲就推进到下一句 */
   clearTimeout(cur.timer);
@@ -591,23 +627,32 @@ function speakChunk(){
   };
   cur.timer = setTimeout(check, Math.max(3500, chunk.length * 450 / speechRate));
 }
-function speak(text, code, btn, onDone){
-  /* 再点正在读的那个按钮 = 暂停 / 继续，而不是从头重读 */
-  if (btn && currentSpeech && currentSpeech.btn === btn){ toggleSpeechPause(); return; }
+function speak(text, code, btn, onDone, forceNew){
+  /* 再点正在读的那个按钮 = 暂停 / 继续，而不是从头重读。
+     但自动朗读（forceNew）永远读新译文：上一句还没读完或被暂停着时，
+     不能把新一句误当成暂停/继续，否则讲完就没声音了。 */
+  if (btn && currentSpeech && currentSpeech.btn === btn && !forceNew){ toggleSpeechPause(); return; }
   if (!text) { if (onDone) onDone(); return; }
   if (!window.speechSynthesis){ toast("这个浏览器不支持朗读"); if (onDone) onDone(); return; }
+  var needCancel = speechSynthesis.speaking || speechSynthesis.pending;
   replacingSpeech = true;
   if (currentSpeech) finalizeSpeech(true);
-  speechSynthesis.cancel();
-  currentSpeech = {
+  if (needCancel) speechSynthesis.cancel();
+  var cur = {
     chunks: splitSpeechChunks(text), idx: 0, code: code,
     btn: btn || null, btnLabel: btn ? btn.textContent : "",
-    onDone: onDone || null, state: "speaking", seq: 0, timer: null
+    onDone: onDone || null, state: "speaking", seq: 0, timer: null, utterance: null
   };
+  currentSpeech = cur;
   speakingBtn = btn || null;
   replacingSpeech = false;
   updateSpeechUI();
-  speakChunk();
+  if (needCancel){
+    /* cancel() 后立刻 speak()，iOS 会把新一句一起吞掉；隔一小会儿再播 */
+    cur.timer = setTimeout(function(){
+      if (currentSpeech === cur && cur.state === "speaking") speakChunk();
+    }, 160);
+  } else speakChunk();
 }
 function toggleSpeechPause(){
   var cur = currentSpeech;
@@ -821,7 +866,7 @@ function doTranslate(speakAfter){
     $("speakDst").disabled = false;
     $("engineNote").textContent = r.engine ? "由 " + r.engine + " 提供" : "";
     addHistory(text, from, r.text, to);
-    if (speakAfter) speak(r.text, to, $("speakDst"));
+    if (speakAfter) speak(r.text, to, $("speakDst"), null, true);
   }, function(){
     if (seq !== translateSeq) return;
     $("result").innerHTML = '<span class="pending">翻译失败了，检查一下网络，再试一次。</span>';
@@ -872,14 +917,24 @@ function setSingleMicUI(on, hint){
 }
 function stopSingleMic(){ if (singleMicOn){ stopRecog(); setSingleMicUI(false); } }
 $("dictateBtn").addEventListener("click", function(){ focusDictate($("input")); });
-$("input").addEventListener("blur", function(){
-  /* 用键盘语音说完收起键盘后，自动翻译（并按设置朗读） */
-  if (dictateArmed && $("input").value.trim() && $("input").value !== dictateSnapshot){
+/* 不管是点「键盘语音输入」进来的，还是自己点输入框用键盘上的 🎤 说的，
+   都算数：记下进来时的文字，说完/输完收起键盘就自动翻译并朗读。
+   以前只有点那个链接才触发，自己点输入框听写完就没声音。 */
+$("input").addEventListener("focus", function(){
+  dictateArmed = true;
+  dictateSnapshot = $("input").value;
+});
+$("input").addEventListener("blur", function(e){
+  var to = e.relatedTarget;
+  var tappedControl = to && to.closest && to.closest("button,select");
+  if (dictateArmed && !tappedControl &&
+      $("input").value.trim() && $("input").value !== dictateSnapshot){
     doTranslate($("autoSpeakSingle").checked);
   }
   dictateArmed = false;
 });
 $("micBtn").addEventListener("click", function(){
+  unlockTTS();
   if (singleMicOn){ stopRecog(); setSingleMicUI(false, "说完自动翻译"); return; }
   if (!SR){ focusDictate($("input")); return; }
   hideBanner();
@@ -941,7 +996,7 @@ function addHistory(src, from, dst, to){
     item.addEventListener("click", function(){
       $("srcLang").value = h.from; $("dstLang").value = h.to; syncSingleLabels();
       $("input").value = h.src; doTranslate(false);
-      speak(h.dst, h.to, sp);
+      speak(h.dst, h.to, sp, null, true);
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     box.appendChild(item);
@@ -1236,7 +1291,7 @@ function pumpUtterances(){
           whenSpeechIdle(resume);
         } else resume();
         setConvUI();
-      });
+      }, true);
     } else {
       utteranceBusy = false;
       convStatus(conv.continuous ? listeningStatus() : "");
@@ -1306,6 +1361,7 @@ function stopConversation(){
   stopRecog(); clearInterim(); convStatus(""); setConvUI();
 }
 $("listenBtn").addEventListener("click", function(){
+  unlockTTS();
   if (conv.continuous){ stopConversation(); toast("已停止监听"); return; }
   if (!SR){ showBanner(micUnsupportedMsg(), true); focusDictate($("typeInput")); return; }
   hideBanner();
@@ -1317,6 +1373,7 @@ $("listenBtn").addEventListener("click", function(){
   startContinuous();
 });
 function turnListen(side){
+  unlockTTS();
   /* 持续监听中点「我说/对方说」：不打断监听，只指定下一句是谁说的，
      并立刻切到那种语言识别（顺序乱了、连说两句时用这个纠正） */
   if (conv.continuous){
@@ -1380,6 +1437,7 @@ $("clearChat").addEventListener("click", function(){
   interimEl = null; convStatus("");
 });
 function sendTyped(side){
+  unlockTTS(); /* 回车发送没有 pointerdown，这里补上解锁 */
   var v = $("typeInput").value.trim();
   if (!v){ toast("先打几个字"); return; }
   $("typeInput").value = "";
