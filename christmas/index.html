@@ -58,6 +58,10 @@
   #captionRow{display:flex;align-items:center;gap:8px;margin-top:10px}
   #captionInput{flex:1;border:none;background:transparent;font-size:16px;color:#4a3d22;text-align:center;outline:none;font-family:Georgia,"Songti SC",serif;font-style:italic;min-width:0}
   .navBtn{border:none;background:#f0e6cc;color:#6b5726;width:34px;height:34px;border-radius:50%;font-size:16px;padding:0;flex:none}
+  #deleteRow{display:flex;justify-content:center;gap:18px;margin-top:8px}
+  #deleteRow button{border:none;background:transparent;color:#b05548;font-size:12px;padding:4px 6px;letter-spacing:.06em}
+  #deleteRow button:hover{background:transparent;text-decoration:underline}
+  #clearDefaults{color:#8a7a5a !important}
   #modalClose{position:absolute;top:calc(16px + env(safe-area-inset-top));right:18px;width:40px;height:40px;border-radius:50%;padding:0;font-size:17px}
   #modalHint{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:11px;color:rgba(243,234,210,.65);letter-spacing:.1em}
   /* ---------- toast ---------- */
@@ -122,6 +126,10 @@
       <button class="navBtn" id="prevBtn">‹</button>
       <input id="captionInput" maxlength="24" placeholder="给这张照片写句话…">
       <button class="navBtn" id="nextBtn">›</button>
+    </div>
+    <div id="deleteRow">
+      <button id="deletePhoto">🗑 删除这张</button>
+      <button id="clearDefaults">清除全部默认图</button>
     </div>
   </div>
   <div id="modalHint">捏合切换下一张 · 握拳关闭 · 点空白处关闭</div>
@@ -565,10 +573,13 @@ const modal=document.getElementById('modal');
 const modalImg=document.getElementById('modalImg');
 const captionInput=document.getElementById('captionInput');
 function openPhoto(i){
+  if(!photos.length){toast('还没有照片，先上传一张吧');return;}
   state.modal=((i%photos.length)+photos.length)%photos.length;
   const p=photos[state.modal];
   modalImg.src=p.img.toDataURL?p.img.toDataURL('image/jpeg',0.92):p.img.src;
   captionInput.value=p.caption||'';
+  document.getElementById('clearDefaults').style.display=
+    photos.some(x=>!x.uploaded)?'':'none';
   modal.classList.add('show');
 }
 function closePhoto(){state.modal=-1;modal.classList.remove('show');}
@@ -578,6 +589,27 @@ document.getElementById('nextBtn').addEventListener('click',e=>{e.stopPropagatio
 modal.addEventListener('click',e=>{if(e.target===modal)closePhoto();});
 captionInput.addEventListener('input',()=>{
   if(state.modal>=0)photos[state.modal].caption=captionInput.value;
+});
+document.getElementById('deletePhoto').addEventListener('click',e=>{
+  e.stopPropagation();
+  if(state.modal<0||!photos.length)return;
+  const wasDefault=!photos[state.modal].uploaded;
+  photos.splice(state.modal,1);
+  if(state.modal<uploadSlot)uploadSlot--;
+  layoutPhotos();
+  if(!photos.length){closePhoto();toast('删完了，点「上传我的照片」挂上你自己的 🎄',3400);return;}
+  toast(wasDefault?'默认图已删除':'照片已删除');
+  openPhoto(Math.min(state.modal,photos.length-1));
+});
+document.getElementById('clearDefaults').addEventListener('click',e=>{
+  e.stopPropagation();
+  const before=photos.length;
+  photos=photos.filter(p=>p.uploaded);
+  uploadSlot=photos.length;
+  layoutPhotos();closePhoto();
+  toast(photos.length?
+    '已清除 '+(before-photos.length)+' 张默认图，只留你的照片':
+    '默认图全清除了，点「上传我的照片」挂上你自己的 🎄',3400);
 });
 function frontPhotoIndex(){
   let best=0,bz=-9;
