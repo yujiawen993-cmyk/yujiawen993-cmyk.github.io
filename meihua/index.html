@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>梅花易数 · 报数起卦</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family: "Songti SC", "STSong", "PingFang SC", "Microsoft YaHei", serif;
+    background: radial-gradient(120% 90% at 50% 0%, #232946 0%, #14172e 55%, #0c0e20 100%);
+    min-height: 100vh; color: #ece5d3; padding: 26px 16px 48px;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  .bagua { text-align:center; font-size: 54px; color:#d9b45b; line-height:1;
+           animation: spin 40s linear infinite; display:block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  h1 { text-align:center; font-size: 30px; letter-spacing: 6px; margin-top: 10px; color:#f3e9cf; }
+  .sub { text-align:center; color:#a79fc0; font-size:13px; margin: 8px 0 22px; line-height:1.7; }
+  .card {
+    background: rgba(255,252,244,.06); border:1px solid rgba(217,180,91,.35);
+    border-radius: 18px; padding: 20px 18px; margin-bottom: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.35);
+  }
+  .card h2 { font-size:16px; letter-spacing:3px; color:#d9b45b; margin-bottom:14px; }
+  label { display:block; font-size:13px; color:#c9c2ab; margin: 12px 0 6px; letter-spacing:1px; }
+  input[type=text], input[type=number] {
+    width:100%; padding: 12px 14px; border-radius: 12px; font-size:16px;
+    background: rgba(12,14,32,.65); border:1px solid rgba(217,180,91,.4); color:#f3e9cf;
+    outline:none; font-family: inherit;
+  }
+  input:focus { border-color:#d9b45b; }
+  .nums { display:flex; gap:12px; }
+  .nums > div { flex:1; }
+  .nums input { text-align:center; font-size:24px; padding: 14px 6px; }
+  .btn {
+    display:block; width:100%; padding: 14px 0; border-radius: 14px; border:none;
+    font-size:16px; font-weight:700; letter-spacing:4px; cursor:pointer; font-family:inherit;
+    margin-top: 16px;
+  }
+  .btn-main { background: linear-gradient(135deg,#e3c26e,#c39a3a); color:#2a2110; }
+  .btn-main:active { filter:brightness(.92); }
+  .btn-ghost { background: transparent; border:1px solid rgba(217,180,91,.55); color:#e3c26e; }
+  .hint { font-size:12px; color:#8f89ad; line-height:1.8; margin-top:12px; }
+  .step { font-size:14px; line-height:2; color:#ddd5bd; }
+  .step b { color:#e3c26e; }
+  .guas { display:flex; gap:10px; margin-top:6px; }
+  .gua { flex:1; text-align:center; background:rgba(12,14,32,.55);
+         border:1px solid rgba(217,180,91,.3); border-radius:14px; padding:14px 4px 12px; }
+  .gua .tag { font-size:11px; letter-spacing:3px; color:#a79fc0; }
+  .gua .name { font-size:17px; font-weight:700; color:#f3e9cf; margin:6px 0 2px; }
+  .gua .mean { font-size:11px; color:#b9b193; line-height:1.6; padding:0 4px; }
+  .yao { margin: 10px auto 4px; width:64px; }
+  .yao .line { height:7px; margin:5px 0; position:relative; }
+  .yao .yang { background:#e8dcc0; border-radius:2px; }
+  .yao .yin { display:flex; justify-content:space-between; }
+  .yao .yin i { display:block; width:27px; height:7px; background:#e8dcc0; border-radius:2px; }
+  .yao .dong::after { content:"●"; position:absolute; right:-16px; top:-6px;
+                      color:#e4572e; font-size:12px; }
+  .verdict { text-align:center; }
+  .verdict .level { font-size:26px; font-weight:700; letter-spacing:6px; color:#e3c26e; }
+  .verdict p { font-size:14px; line-height:2; color:#ddd5bd; margin-top:10px; text-align:left; }
+  .verdict p b { color:#e3c26e; }
+  details { margin-top:4px; }
+  summary { cursor:pointer; color:#d9b45b; font-size:14px; letter-spacing:2px; padding:6px 0; }
+  .rules { font-size:13px; line-height:2; color:#c9c2ab; }
+  .rules table { width:100%; border-collapse:collapse; margin:8px 0; font-size:13px; }
+  .rules td, .rules th { border:1px solid rgba(217,180,91,.25); padding:5px 4px; text-align:center; }
+  .hidden { display:none; }
+  .toast { position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(20px);
+    background:rgba(30,28,54,.95); color:#f3e9cf; font-size:13px; padding:9px 18px;
+    border-radius:999px; opacity:0; pointer-events:none; transition:.25s; white-space:nowrap;
+    border:1px solid rgba(217,180,91,.5); }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  .foot { text-align:center; color:#6f6a8c; font-size:12px; line-height:1.9; margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="bagua">☯</span>
+  <h1>梅花易数</h1>
+  <p class="sub">邵雍《梅花易数》报数起卦法<br>不是随机抽签——每一步都按古法算给你看，同样的数，永远起出同一卦</p>
+
+  <div class="card" id="askCard">
+    <h2>一 · 心中默念所问之事</h2>
+    <label>所问之事（可不写，只存在你自己手机里）</label>
+    <input type="text" id="question" placeholder="比如：今晚这件事顺不顺" maxlength="40">
+    <label>凭直觉报两个数（1–999，心里第一个冒出来的就是它）</label>
+    <div class="nums">
+      <div><input type="number" id="num1" inputmode="numeric" placeholder="第一数"></div>
+      <div><input type="number" id="num2" inputmode="numeric" placeholder="第二数"></div>
+    </div>
+    <button class="btn btn-ghost" id="randomBtn">想不出来？凭直觉替我报数</button>
+    <button class="btn btn-main" id="castBtn">起 卦</button>
+    <p class="hint">占卜须知：一事一占，不诚不占。同一件事不要反复占，第一卦最准。起卦时辰按你手机的当前时间自动取。</p>
+  </div>
+
+  <div class="card hidden" id="stepCard">
+    <h2>二 · 起卦推演</h2>
+    <div class="step" id="steps"></div>
+  </div>
+
+  <div class="card hidden" id="guaCard">
+    <h2>三 · 本卦 · 互卦 · 变卦</h2>
+    <div class="guas" id="guas"></div>
+    <p class="hint">本卦看事情现状，互卦看中间过程，变卦看最终走向。红点是动爻——全卦变化的枢纽。</p>
+  </div>
+
+  <div class="card hidden" id="verdictCard">
+    <h2>四 · 体用断卦</h2>
+    <div class="verdict">
+      <div class="level" id="level"></div>
+      <p id="verdictText"></p>
+    </div>
+    <button class="btn btn-ghost" id="posterBtn">保存卦象海报</button>
+    <button class="btn btn-main" id="againBtn">再占一事</button>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>起卦法则（点开看它到底怎么算）</summary>
+      <div class="rules">
+        <p>梅花易数是北宋邵雍所创的占法，核心是<b>先天八卦数</b>与<b>体用生克</b>，全程是确定性的推演，没有随机抽文案：</p>
+        <table>
+          <tr><th>卦</th><th>乾☰</th><th>兑☱</th><th>离☲</th><th>震☳</th><th>巽☴</th><th>坎☵</th><th>艮☶</th><th>坤☷</th></tr>
+          <tr><td>先天数</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td></tr>
+          <tr><td>五行</td><td>金</td><td>金</td><td>火</td><td>木</td><td>木</td><td>水</td><td>土</td><td>土</td></tr>
+          <tr><td>卦象</td><td>天</td><td>泽</td><td>火</td><td>雷</td><td>风</td><td>水</td><td>山</td><td>地</td></tr>
+        </table>
+        <p>① 第一数 ÷ 8，余数定<b>上卦</b>；第二数 ÷ 8，余数定<b>下卦</b>（余 0 作 8）。<br>
+        ② 两数之和加<b>时辰数</b>（子1 丑2 … 亥12），÷ 6 余数定<b>动爻</b>（余 0 作 6）。<br>
+        ③ 上下卦合成<b>本卦</b>；取二三四爻为下互、三四五爻为上互，得<b>互卦</b>；动爻阴阳翻转，得<b>变卦</b>。<br>
+        ④ 动爻所在的卦为<b>用卦</b>（所问之事），不动的为<b>体卦</b>（自己）。按五行生克断吉凶：用生体、体用比和为吉，体克用为费力可成，体生用为泄耗，用克体为不利。<br>
+        ⑤ 再参体卦在当令季节的<b>旺相休囚死</b>，定气势强弱（季节按月份粗分）。</p>
+      </div>
+    </details>
+  </div>
+
+  <p class="foot">传统文化小游戏，断语按梅花易数体用生克法推演<br>仅供娱乐，重大决定请自己拿主意</p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---- 先天八卦：乾1 兑2 离3 震4 巽5 坎6 艮7 坤8（爻自下而上）----
+var TRI = [
+  { name:"乾", sym:"☰", nature:"天", elem:"金", lines:[1,1,1], dir:"南" },
+  { name:"兑", sym:"☱", nature:"泽", elem:"金", lines:[1,1,0], dir:"东南" },
+  { name:"离", sym:"☲", nature:"火", elem:"火", lines:[1,0,1], dir:"东" },
+  { name:"震", sym:"☳", nature:"雷", elem:"木", lines:[1,0,0], dir:"东北" },
+  { name:"巽", sym:"☴", nature:"风", elem:"木", lines:[0,1,1], dir:"西南" },
+  { name:"坎", sym:"☵", nature:"水", elem:"水", lines:[0,1,0], dir:"西" },
+  { name:"艮", sym:"☶", nature:"山", elem:"土", lines:[0,0,1], dir:"西北" },
+  { name:"坤", sym:"☷", nature:"地", elem:"土", lines:[0,0,0], dir:"北" }
+];
+// 64 卦：HEX[上卦][下卦] = [卦名, 卦义]
+var HEX = [
+ [["乾为天","元亨利贞，自强不息"],["天泽履","如履虎尾，谨慎而行"],["天火同人","志同道合，与人同心"],["天雷无妄","不妄为则无灾"],["天风姤","不期而遇，防微杜渐"],["天水讼","争讼之事，宜和不宜斗"],["天山遁","退避保身，以退为进"],["天地否","闭塞不通，守正待时"]],
+ [["泽天夬","决断之时，果决去患"],["兑为泽","喜悦和乐，口舌亦生"],["泽火革","变革除旧，顺天应人"],["泽雷随","随顺时势，从善而行"],["泽风大过","负担过重，须非常之举"],["泽水困","困顿受阻，守志待通"],["泽山咸","感应相通，心有灵犀"],["泽地萃","聚集汇合，众力可成"]],
+ [["火天大有","丰盛富有，顺天休命"],["火泽睽","乖违相背，求同存异"],["离为火","光明依附，柔顺中正"],["火雷噬嗑","咬合决断，明罚敕法"],["火风鼎","鼎新革故，稳重图成"],["火水未济","事未成，慎终如始"],["火山旅","行旅在外，小心柔顺"],["火地晋","晋升进取，光明上行"]],
+ [["雷天大壮","声势壮盛，勿恃强妄动"],["雷泽归妹","归宿之象，名分须正"],["雷火丰","丰大光明，盛极防衰"],["震为雷","震动警醒，临危不乱"],["雷风恒","恒久之道，守常不变"],["雷水解","解除困厄，宽缓待时"],["雷山小过","小事可过，大事宜慎"],["雷地豫","安乐豫备，顺时而动"]],
+ [["风天小畜","小有积蓄，蓄势待发"],["风泽中孚","诚信感物，中心诚实"],["风火家人","齐家之道，各正其位"],["风雷益","增益之象，利有攸往"],["巽为风","顺入无孔，申命行事"],["风水涣","涣散离析，聚心为要"],["风山渐","循序渐进，女归吉"],["风地观","观察审视，静观其变"]],
+ [["水天需","等待时机，饮食宴乐"],["水泽节","节制有度，甘节则吉"],["水火既济","事已成，守成防变"],["水雷屯","起始艰难，宜建侯立业"],["水风井","井养不穷，修身利人"],["坎为水","重重险阻，习坎有孚"],["水山蹇","前路艰难，宜止待援"],["水地比","亲比团结，择善而从"]],
+ [["山天大畜","大积蓄，蓄德待时"],["山泽损","损下益上，损己利人"],["山火贲","文饰之美，小利有攸往"],["山雷颐","颐养之道，慎言节食"],["山风蛊","积弊待治，振民育德"],["山水蒙","启蒙求教，童蒙求我"],["艮为山","止其所止，动静不失时"],["山地剥","剥落衰退，顺时而止"]],
+ [["地天泰","天地交泰，小往大来"],["地泽临","临事亲临，教思无穷"],["地火明夷","光明受伤，韬光养晦"],["地雷复","一阳来复，否极泰来"],["地风升","上升进取，积小高大"],["地水师","兴师动众，师出以律"],["地山谦","谦谦君子，卑以自牧"],["坤为地","厚德载物，柔顺承天"]]
+];
+var SHENG = { "木":"火", "火":"土", "土":"金", "金":"水", "水":"木" }; // 生
+var KE    = { "木":"土", "土":"水", "水":"火", "火":"金", "金":"木" }; // 克
+var BRANCH = ["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
+var YAO_NAME = ["初爻","二爻","三爻","四爻","五爻","上爻"];
+
+function triByLines(lines) {
+  for (var i = 0; i < 8; i++) {
+    var t = TRI[i].lines;
+    if (t[0]===lines[0] && t[1]===lines[1] && t[2]===lines[2]) return i;
+  }
+  return -1;
+}
+// a 对 b 的五行关系
+function relation(a, b) {
+  if (a === b) return "比和";
+  if (SHENG[a] === b) return "生";
+  if (KE[a] === b) return "克";
+  if (SHENG[b] === a) return "被生";
+  return "被克";
+}
+function seasonElem(month) {
+  if (month >= 3 && month <= 5) return "木";
+  if (month >= 6 && month <= 8) return "火";
+  if (month >= 9 && month <= 11) return "金";
+  return "水";
+}
+function wangShuai(elem, month) {
+  var s = seasonElem(month);
+  if (elem === s) return ["旺", "当令而旺，气势正盛"];
+  if (SHENG[s] === elem) return ["相", "得令气相生，次旺有力"];
+  if (SHENG[elem] === s) return ["休", "生令而泄，气势稍退"];
+  if (KE[elem] === s) return ["囚", "克令受制，施展不开"];
+  return ["死", "被令所克，气势最弱"];
+}
+
+var lastResult = null;
+
+function toast(msg) {
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(function(){ t.classList.remove("show"); }, 2200);
+}
+
+function yaoHTML(lines, dongIdx) {
+  var html = '<div class="yao">';
+  for (var i = 5; i >= 0; i--) {
+    var dong = (i === dongIdx) ? " dong" : "";
+    if (lines[i] === 1) html += '<div class="line yang' + dong + '"></div>';
+    else html += '<div class="line yin' + dong + '"><i></i><i></i></div>';
+  }
+  return html + "</div>";
+}
+function guaCard(tag, upIdx, lowIdx, lines, dongIdx) {
+  var hex = HEX[upIdx][lowIdx];
+  return '<div class="gua"><div class="tag">' + tag + '</div>' +
+    yaoHTML(lines, dongIdx) +
+    '<div class="name">' + hex[0] + '</div>' +
+    '<div class="mean">' + TRI[upIdx].sym + TRI[upIdx].name + "上 · " +
+      TRI[lowIdx].sym + TRI[lowIdx].name + "下<br>" + hex[1] + "</div></div>";
+}
+
+function cast() {
+  var n1 = parseInt(document.getElementById("num1").value, 10);
+  var n2 = parseInt(document.getElementById("num2").value, 10);
+  if (!n1 || !n2 || n1 < 1 || n2 < 1 || n1 > 999 || n2 > 999) {
+    toast("先报两个 1–999 的数，心里第一个冒出来的就行");
+    return;
+  }
+  var now = new Date();
+  var hourBranchIdx = Math.floor((now.getHours() + 1) / 2) % 12;
+  var hourNum = hourBranchIdx + 1;
+  var branch = BRANCH[hourBranchIdx];
+
+  var upIdx = (n1 % 8 === 0 ? 8 : n1 % 8) - 1;
+  var lowIdx = (n2 % 8 === 0 ? 8 : n2 % 8) - 1;
+  var dong = (n1 + n2 + hourNum) % 6; if (dong === 0) dong = 6; // 1-6
+  var dongIdx = dong - 1;
+
+  var lines = TRI[lowIdx].lines.concat(TRI[upIdx].lines);
+  // 互卦：二三四爻下互，三四五爻上互
+  var huLow = triByLines([lines[1], lines[2], lines[3]]);
+  var huUp  = triByLines([lines[2], lines[3], lines[4]]);
+  var huLines = TRI[huLow].lines.concat(TRI[huUp].lines);
+  // 变卦：动爻翻转
+  var bianLines = lines.slice(); bianLines[dongIdx] = 1 - bianLines[dongIdx];
+  var bianLow = triByLines(bianLines.slice(0, 3));
+  var bianUp  = triByLines(bianLines.slice(3, 6));
+
+  // 体用：动爻所在为用，另一为体
+  var dongInLow = dong <= 3;
+  var tiIdx  = dongInLow ? upIdx : lowIdx;
+  var yongIdx = dongInLow ? lowIdx : upIdx;
+  var ti = TRI[tiIdx], yong = TRI[yongIdx];
+  var rel = relation(yong.elem, ti.elem); // 用对体
+  var bianYongIdx = dongInLow ? bianLow : bianUp;
+  var bianRel = relation(TRI[bianYongIdx].elem, ti.elem);
+  var ws = wangShuai(ti.elem, now.getMonth() + 1);
+
+  var level, mainText;
+  if (rel === "生")      { level = "吉";   mainText = "用卦生体卦——事情反过来帮你，有外力相助、贵人搭手之象，所求多能如愿，顺势推进即可。"; }
+  else if (rel === "比和") { level = "吉"; mainText = "体用比和——你与事情五行相同，节奏合拍、阻力小，按原计划稳步走就是。"; }
+  else if (rel === "被克") { level = "中吉"; mainText = "体卦克用卦——事情在你掌控之内，能成，但要费力气、耗心神，属于“拼一把拿下”的卦。"; }
+  else if (rel === "被生") { level = "中平"; mainText = "体卦生用卦——你在单方面付出、泄耗自己，回报来得慢。先想清楚值不值得，别一味往里填。"; }
+  else                    { level = "不利"; mainText = "用卦克体卦——事情压着你走，阻力与消耗都大。宜守不宜进，能缓则缓，硬冲多半吃亏。"; }
+
+  var bianText;
+  if (bianRel === "生" || bianRel === "比和")
+    bianText = "变卦" + HEX[bianUp][bianLow][0] + "与体卦" + (bianRel === "生" ? "相生" : "比和") + "，后劲转好——过程或有波折，结局偏向对你有利。";
+  else if (bianRel === "被克")
+    bianText = "变卦" + HEX[bianUp][bianLow][0] + "中，体卦仍能制住变局，结局可控，只是要把力气用到底。";
+  else if (bianRel === "被生")
+    bianText = "变卦" + HEX[bianUp][bianLow][0] + "泄体，后期消耗渐增，见好就收、留有余地。";
+  else
+    bianText = "变卦" + HEX[bianUp][bianLow][0] + "克体，后期阻力加大，宜提前备好退路，不要把筹码全压上。";
+
+  document.getElementById("steps").innerHTML =
+    "第一数 <b>" + n1 + "</b> ÷ 8 余 <b>" + (n1 % 8 || 8) + "</b> → 上卦 <b>" + TRI[upIdx].sym + TRI[upIdx].name + "（" + TRI[upIdx].nature + "·" + TRI[upIdx].elem + "）</b><br>" +
+    "第二数 <b>" + n2 + "</b> ÷ 8 余 <b>" + (n2 % 8 || 8) + "</b> → 下卦 <b>" + TRI[lowIdx].sym + TRI[lowIdx].name + "（" + TRI[lowIdx].nature + "·" + TRI[lowIdx].elem + "）</b><br>" +
+    "此刻 <b>" + branch + "时</b>（时辰数 " + hourNum + "），(" + n1 + "+" + n2 + "+" + hourNum + ") ÷ 6 余 <b>" + dong + "</b> → 动爻在<b>" + YAO_NAME[dongIdx] + "</b>";
+
+  document.getElementById("guas").innerHTML =
+    guaCard("本 卦", upIdx, lowIdx, lines, dongIdx) +
+    guaCard("互 卦", huUp, huLow, huLines, -1) +
+    guaCard("变 卦", bianUp, bianLow, bianLines, -1);
+
+  var q = document.getElementById("question").value.trim();
+  document.getElementById("level").textContent = level;
+  document.getElementById("verdictText").innerHTML =
+    (q ? "所问：<b>" + q.replace(/</g, "&lt;") + "</b><br>" : "") +
+    "动爻在" + (dongInLow ? "下" : "上") + "卦，故<b>用卦为" + yong.sym + yong.name + "（" + yong.elem + "）</b>，代表所问之事；" +
+    "<b>体卦为" + ti.sym + ti.name + "（" + ti.elem + "）</b>，代表你自己。<br>" +
+    mainText + "<br>" +
+    "互卦<b>" + HEX[huUp][huLow][0] + "</b>（" + HEX[huUp][huLow][1] + "），是事情中间过程的气象。<br>" +
+    bianText + "<br>" +
+    "体卦" + ti.name + "属" + ti.elem + "，当令为" + ws[0] + "——" + ws[1] + "。体卦先天方位在<b>" + ti.dir + "方</b>，谈事、落座可朝此方。";
+
+  ["stepCard", "guaCard", "verdictCard"].forEach(function(id){
+    document.getElementById(id).classList.remove("hidden");
+  });
+  lastResult = { q: q, n1: n1, n2: n2, branch: branch, level: level,
+    ben: HEX[upIdx][lowIdx][0], hu: HEX[huUp][huLow][0], bian: HEX[bianUp][bianLow][0],
+    lines: lines, dongIdx: dongIdx, mainText: mainText };
+  document.getElementById("stepCard").scrollIntoView({ behavior: "smooth" });
+}
+
+document.getElementById("castBtn").addEventListener("click", cast);
+document.getElementById("randomBtn").addEventListener("click", function() {
+  var a = document.getElementById("num1"), b = document.getElementById("num2");
+  var ticks = 0;
+  var timer = setInterval(function() {
+    a.value = 1 + Math.floor(Math.random() * 99);
+    b.value = 1 + Math.floor(Math.random() * 99);
+    if (++ticks >= 12) { clearInterval(timer); toast("数已报好，心诚则灵，点起卦"); }
+  }, 70);
+});
+document.getElementById("againBtn").addEventListener("click", function() {
+  document.getElementById("num1").value = "";
+  document.getElementById("num2").value = "";
+  document.getElementById("question").value = "";
+  ["stepCard", "guaCard", "verdictCard"].forEach(function(id){
+    document.getElementById(id).classList.add("hidden");
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+document.getElementById("posterBtn").addEventListener("click", function() {
+  if (!lastResult) return;
+  var r = lastResult;
+  var c = document.createElement("canvas"); c.width = 720; c.height = 1080;
+  var x = c.getContext("2d");
+  var g = x.createLinearGradient(0, 0, 0, 1080);
+  g.addColorStop(0, "#232946"); g.addColorStop(1, "#0c0e20");
+  x.fillStyle = g; x.fillRect(0, 0, 720, 1080);
+  x.strokeStyle = "rgba(217,180,91,.7)"; x.lineWidth = 3;
+  x.strokeRect(36, 36, 648, 1008);
+  x.textAlign = "center"; x.fillStyle = "#d9b45b";
+  x.font = "64px serif"; x.fillText("☯", 360, 150);
+  x.fillStyle = "#f3e9cf"; x.font = "bold 44px serif";
+  x.fillText("梅 花 易 数", 360, 225);
+  if (r.q) { x.font = "26px serif"; x.fillStyle = "#c9c2ab";
+    x.fillText("所问：" + r.q.slice(0, 18), 360, 285); }
+  // 本卦爻象
+  var top = 340;
+  for (var i = 5; i >= 0; i--) {
+    var y = top + (5 - i) * 34;
+    x.fillStyle = "#e8dcc0";
+    if (r.lines[i] === 1) x.fillRect(270, y, 180, 16);
+    else { x.fillRect(270, y, 80, 16); x.fillRect(370, y, 80, 16); }
+    if (i === r.dongIdx) { x.fillStyle = "#e4572e";
+      x.beginPath(); x.arc(485, y + 8, 9, 0, 7); x.fill(); }
+  }
+  x.fillStyle = "#f3e9cf"; x.font = "bold 40px serif";
+  x.fillText(r.ben + " → " + r.bian, 360, 610);
+  x.font = "24px serif"; x.fillStyle = "#a79fc0";
+  x.fillText("互卦 " + r.hu + " · 报数 " + r.n1 + "、" + r.n2 + " · " + r.branch + "时起卦", 360, 660);
+  x.fillStyle = "#e3c26e"; x.font = "bold 56px serif";
+  x.fillText(r.level, 360, 760);
+  x.fillStyle = "#ddd5bd"; x.font = "25px serif";
+  var text = r.mainText, line = "", yy = 830;
+  for (var j = 0; j < text.length; j++) {
+    line += text[j];
+    if (line.length >= 20) { x.fillText(line, 360, yy); yy += 40; line = ""; }
+  }
+  if (line) x.fillText(line, 360, yy);
+  var a = document.createElement("a");
+  a.download = "梅花易数-" + r.ben + ".png";
+  a.href = c.toDataURL("image/png");
+  a.click();
+  toast("海报已保存");
+});
+</script>
+</body>
+</html>
