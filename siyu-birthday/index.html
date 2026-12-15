@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b3a67">
+<meta name="description" content="一座为陈思宇准备的雪夜生日小镇：和居民聊天、拍雪景、热身打卡、堆雪人，把烦恼扔得远远的，再一起吹蜡烛。">
+<title>给思宇的雪夜小镇 · 生日快乐</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    color:#3a2a1a;background:#22335e;
+    background-image:radial-gradient(rgba(255,255,255,.55) 1.6px,transparent 2.2px),radial-gradient(rgba(255,255,255,.3) 1.6px,transparent 2.2px);
+    background-size:38px 38px,38px 38px;background-position:0 0,19px 19px;
+    min-height:100vh;padding:14px 10px 30px;
+  }
+  button{font:inherit;cursor:pointer}
+  .wrap{max-width:1120px;margin:0 auto}
+  .hud{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;
+    background:#f7e3ae;border:4px solid #7a4a21;box-shadow:0 0 0 3px #4a2c17,0 8px 0 rgba(0,0,0,.3);
+    padding:8px 12px;margin-bottom:12px}
+  .hud .date{font-weight:900;letter-spacing:.05em}
+  .hud .date small{display:block;font-weight:700;color:#8a5a2b;font-size:12px;letter-spacing:.14em;margin-top:2px}
+  .hud .stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chip{background:#fff6d8;border:3px solid #7a4a21;padding:4px 10px;font-weight:900;font-size:14px;box-shadow:inset 0 -3px 0 #ecd28f}
+  .chip .heart{color:#e5486c}
+  .icon-btn{background:#bfe3f2;border:3px solid #4a2c17;box-shadow:0 3px 0 #4a2c17;padding:5px 12px;font-weight:900;color:#23405a}
+  .icon-btn:active{transform:translateY(3px);box-shadow:none}
+  .quest{background:#fff6d8;border:4px solid #7a4a21;box-shadow:0 0 0 3px #4a2c17;
+    padding:10px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .quest b{color:#a34d12}
+  .quest .bar{flex:1;min-width:150px;height:18px;background:#e8d5a0;border:3px solid #7a4a21;overflow:hidden}
+  .quest .fill{height:100%;width:0;background:repeating-linear-gradient(45deg,#ffb84d 0 12px,#ff9d2e 12px 24px);transition:width .6s steps(8)}
+  /* ---------- scene ---------- */
+  .scene{position:relative;height:min(74vh,680px);min-height:600px;overflow:hidden;
+    border:5px solid #4a2c17;box-shadow:0 0 0 3px #7a4a21,0 14px 0 rgba(0,0,0,.35);
+    background:linear-gradient(#8fc3e8 0 40%,#cfe6f5 40% 55%,#eef6fc 55% 100%);transition:background 1s}
+  .scene.night{background:linear-gradient(#16224d 0 40%,#2c4470 40% 55%,#dbe9f6 55% 100%)}
+  .moon{position:absolute;top:30px;right:7%;width:60px;height:60px;border-radius:50%;background:#fff3c4;
+    box-shadow:0 0 0 8px rgba(255,243,196,.3),0 0 46px 16px rgba(255,243,196,.5);transition:.8s;z-index:1}
+  .scene:not(.night) .moon{background:#ffd94d;box-shadow:0 0 0 8px rgba(255,217,77,.35),0 0 44px 18px rgba(255,217,77,.55)}
+  .stars{position:absolute;inset:0 0 55% 0;opacity:0;transition:1s;pointer-events:none;z-index:1}
+  .scene.night .stars{opacity:1}
+  .stars i{position:absolute;width:5px;height:5px;background:#fff;animation:twinkle 1.6s steps(2) infinite}
+  @keyframes twinkle{50%{opacity:.25}}
+  .mountain{position:absolute;bottom:46%;width:0;height:0;border-left:160px solid transparent;border-right:160px solid transparent;border-bottom:180px solid #8fb4c9;z-index:1}
+  .mountain::after{content:"";position:absolute;left:-42px;top:0;border-left:42px solid transparent;border-right:42px solid transparent;border-bottom:52px solid #fff}
+  .mountain.m1{left:-50px}.mountain.m2{right:0;transform:scale(.8);border-bottom-color:#7ba3bd}
+  .scene.night .mountain{border-bottom-color:#3d5878}
+  .snowground{position:absolute;left:0;right:0;bottom:0;height:46%;z-index:2;
+    background:radial-gradient(#ffffff 3px,transparent 3.6px),radial-gradient(#dcecf8 3px,transparent 3.6px),linear-gradient(#f4f9fd,#dfeef9);
+    background-size:48px 30px,48px 30px,100% 100%;background-position:0 0,24px 15px,0 0}
+  .scene.night .snowground{filter:brightness(.82)}
+  .path{position:absolute;left:44%;bottom:-4%;width:14%;height:50%;z-index:2;
+    background:#f8e8c8;clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);
+    background-image:radial-gradient(#e3c893 4px,transparent 4.5px);background-size:32px 26px}
+  .pond{position:absolute;right:3%;bottom:4%;width:24%;height:15%;z-index:2;background:#a8d8ee;border:5px solid #7fb8d4;border-radius:50%;
+    box-shadow:inset 0 0 0 6px #d6f0fc}
+  .pond::after{content:"⛸";position:absolute;left:40%;top:26%;font-size:22px;opacity:.85}
+  .scene.night .pond{background:#5d93b8}
+  /* cabin */
+  .cabin{position:absolute;left:3.5%;bottom:34%;width:264px;height:206px;z-index:3}
+  .cabin .roof{position:absolute;left:-16px;right:-16px;top:0;height:76px;background:#7a4a5e;
+    clip-path:polygon(50% 0,100% 100%,0 100%)}
+  .cabin .roof::after{content:"";position:absolute;left:18%;right:18%;top:0;height:26px;background:#fff;
+    clip-path:polygon(50% 0,100% 100%,0 100%)}
+  .cabin .walls{position:absolute;left:14px;right:14px;top:64px;bottom:0;background:#a9744f;border:5px solid #5c3a17;
+    background-image:repeating-linear-gradient(0deg,transparent 0 22px,rgba(0,0,0,.18) 22px 26px)}
+  .cabin .door{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:52px;height:88px;background:#5c3a17;border:4px solid #3f270e}
+  .cabin .door::after{content:"";position:absolute;right:7px;top:44px;width:8px;height:8px;background:#ffd94d}
+  .cabin .win{position:absolute;top:92px;width:46px;height:42px;background:#ffe9a8;border:4px solid #5c3a17;
+    box-shadow:0 0 20px 5px rgba(255,201,77,.65),inset 0 0 0 3px #fff8dd}
+  .cabin .win.l{left:36px}.cabin .win.r{right:36px}
+  .cabin .sign{position:absolute;left:50%;top:50px;transform:translateX(-50%);background:#fff6d8;border:4px solid #7a4a21;
+    padding:2px 12px;font-weight:900;letter-spacing:.14em;white-space:nowrap;z-index:2;font-size:14px}
+  .chimney{position:absolute;right:36px;top:-24px;width:30px;height:52px;background:#8a6a55;border:4px solid #5e4633}
+  .chimney::before{content:"";position:absolute;left:-4px;right:-4px;top:-10px;height:10px;background:#fff}
+  .smoke{position:absolute;right:42px;top:-42px;width:16px;height:16px;background:#fff;opacity:.9;animation:smoke 2.6s steps(6) infinite}
+  @keyframes smoke{to{transform:translate(14px,-48px) scale(1.9);opacity:0}}
+  .lights{position:absolute;left:6%;right:6%;top:66px;display:flex;justify-content:space-between;z-index:3;pointer-events:none}
+  .lights i{width:11px;height:11px;border-radius:50%;animation:twinkle 1.1s steps(2) infinite}
+  /* pines */
+  .pine{position:absolute;z-index:2;width:84px;height:158px;background:none;border:none;padding:0}
+  .pine .trunk{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:18px;height:34px;background:#6e4525}
+  .pine .tier{position:absolute;left:50%;transform:translateX(-50%);width:0;height:0;
+    border-left:42px solid transparent;border-right:42px solid transparent;border-bottom:58px solid #2e6b4f}
+  .pine .t1{bottom:78px}.pine .t2{bottom:44px;transform:translateX(-50%) scale(1.18)}.pine .t3{bottom:12px;transform:translateX(-50%) scale(1.38)}
+  .pine .snowcap{position:absolute;left:50%;top:2px;transform:translateX(-50%);width:0;height:0;
+    border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:22px solid #fff;z-index:2}
+  .pine.shaking{animation:shake .4s steps(2) 3}
+  @keyframes shake{25%{transform:rotate(-2.5deg)}75%{transform:rotate(2.5deg)}}
+  .fence{position:absolute;left:0;right:0;bottom:32%;height:32px;z-index:2;pointer-events:none;
+    background:repeating-linear-gradient(90deg,#a9743f 0 12px,transparent 12px 54px)}
+  .fence::before,.fence::after{content:"";position:absolute;left:0;right:0;height:8px;background:#8a5a2b}
+  .fence::before{top:5px}.fence::after{bottom:3px}
+  .fence .snowline{position:absolute;left:0;right:0;top:0;height:5px;background:#fff}
+  /* mailbox / cake / photo spots / rabbit */
+  .mailbox{position:absolute;left:31%;bottom:36%;z-index:9;background:none;border:none;padding:0;text-align:center}
+  .mailbox .box{width:52px;height:38px;background:#c2546a;border:4px solid #7e2f40;position:relative;margin:0 auto}
+  .mailbox .box::before{content:"";position:absolute;left:-4px;right:-4px;top:-16px;height:16px;background:#d97a8c;border:4px solid #7e2f40;border-bottom:none}
+  .mailbox .box::after{content:"";position:absolute;left:-6px;right:-6px;top:-22px;height:8px;background:#fff}
+  .mailbox .flag{position:absolute;right:-12px;top:-12px;width:6px;height:26px;background:#ffd94d;animation:wave 1s steps(2) infinite}
+  @keyframes wave{50%{transform:rotate(10deg)}}
+  .mailbox .post{width:10px;height:34px;background:#7a4a21;margin:0 auto}
+  .tag{position:relative;z-index:4;margin-top:3px;display:inline-block;background:#fff6d8;border:3px solid #7a4a21;padding:0 8px;font-size:12px;font-weight:900;white-space:nowrap}
+  .cake-table{position:absolute;right:3.5%;bottom:38%;z-index:9;background:none;border:none;padding:0;text-align:center}
+  .cake-table .table{width:112px;height:14px;background:#8a5a2b;border:4px solid #5c3a17;margin:0 auto;position:relative}
+  .cake-table .table::before,.cake-table .table::after{content:"";position:absolute;top:14px;width:12px;height:40px;background:#7a4a21}
+  .cake-table .table::before{left:8px}.cake-table .table::after{right:8px}
+  .mini-cake{font-size:50px;line-height:1;display:block;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.25));animation:bob 1.8s steps(3) infinite}
+  .cake-table.locked .mini-cake{filter:grayscale(.8) drop-shadow(3px 3px 0 rgba(0,0,0,.25));opacity:.75}
+  @keyframes bob{50%{transform:translateY(-6px)}}
+  .spot{position:absolute;z-index:10;background:rgba(255,246,216,.92);border:3px solid #7a4a21;box-shadow:0 3px 0 #4a2c17;
+    font-size:17px;padding:2px 7px;font-weight:900;animation:bob 1.3s steps(2) infinite}
+  .spot.done{opacity:.45;animation:none}
+  .rabbit{position:absolute;z-index:6;background:none;border:none;padding:0;font-size:34px;animation:hop 1.6s ease-in-out infinite}
+  @keyframes hop{50%{transform:translateY(-12px)}}
+  #snowCanvas{position:absolute;inset:0;z-index:15;pointer-events:none}
+  .flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:18;pointer-events:none}
+  .flash.go{animation:flashA .45s ease-out}
+  @keyframes flashA{0%{opacity:.95}100%{opacity:0}}
+  /* NPCs */
+  .npc{position:absolute;z-index:12;background:none;border:none;padding:0;text-align:center;transition:transform .15s}
+  .npc:hover{transform:translateY(-4px)}
+  .npc canvas{display:block;margin:0 auto;image-rendering:pixelated;filter:drop-shadow(3px 4px 0 rgba(0,0,0,.22))}
+  .npc .bubble{position:absolute;top:-30px;left:50%;transform:translateX(-50%);background:#fff;border:3px solid #4a2c17;
+    width:30px;height:30px;line-height:24px;font-weight:900;color:#e5486c;animation:bob 1s steps(2) infinite;z-index:2}
+  .npc.done .bubble{display:none}
+  .npc .shadow{width:62%;height:12px;background:rgba(60,90,130,.25);border-radius:50%;margin:-4px auto 0}
+  .floaty{animation:floaty 2.4s ease-in-out infinite}
+  @keyframes floaty{50%{transform:translateY(-14px)}}
+  /* dialogue */
+  .dialogue{position:absolute;left:14px;right:14px;bottom:14px;z-index:20;display:none;gap:14px;align-items:stretch;
+    background:#fbeec4;border:5px solid #7a4a21;box-shadow:0 0 0 3px #4a2c17,inset 0 0 0 4px #fff6d8;
+    padding:14px 16px;min-height:132px}
+  .dialogue.show{display:flex}
+  .dialogue .portrait{flex:0 0 92px;background:linear-gradient(#bfe0f2,#eef6fc);border:4px solid #7a4a21;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+  .dialogue .portrait canvas{image-rendering:pixelated}
+  .dialogue .body{flex:1;min-width:0}
+  .dialogue .who{font-weight:900;color:#a34d12;letter-spacing:.1em;margin-bottom:5px}
+  .dialogue .text{font-size:17px;line-height:1.65;min-height:56px}
+  .dialogue .next{margin-top:8px;background:#ffb84d;border:3px solid #4a2c17;box-shadow:0 3px 0 #4a2c17;font-weight:900;padding:5px 18px}
+  .dialogue .next:active{transform:translateY(3px);box-shadow:none}
+  .dialogue .close-x{position:absolute;top:6px;right:10px;background:none;border:none;font-size:19px;font-weight:900;color:#7a4a21}
+  /* toolbar / inventory */
+  .toolbar{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .tool{background:#f7e3ae;border:4px solid #7a4a21;box-shadow:0 5px 0 #4a2c17;padding:12px 8px;font-weight:900;color:#4a2c17}
+  .tool small{display:block;font-weight:600;color:#8a5a2b;margin-top:3px;font-size:12px}
+  .tool:active{transform:translateY(4px);box-shadow:0 1px 0 #4a2c17}
+  .tool.primary{background:#ffd9e4}
+  .inventory{margin-top:12px;background:#fff6d8;border:4px solid #7a4a21;box-shadow:0 0 0 3px #4a2c17;padding:10px 14px;font-size:14px}
+  .inventory b{letter-spacing:.14em}
+  .inv-items{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+  .inv-items span{background:#f7e3ae;border:3px solid #7a4a21;padding:2px 10px;font-weight:700}
+  .inv-items .empty{color:#9a7a4d;background:none;border-style:dashed}
+  .footer{text-align:center;color:#cfe0f5;margin-top:18px;font-size:13px;letter-spacing:.12em;line-height:1.9}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(18,26,54,.66);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+  .overlay.show{display:flex}
+  .modal{background:#fbeec4;border:6px solid #7a4a21;box-shadow:0 0 0 4px #4a2c17;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:22px 22px 18px;position:relative}
+  .modal h2{margin:0 0 6px;color:#a34d12;letter-spacing:.08em}
+  .modal p{line-height:1.75}
+  .modal .x{position:absolute;top:8px;right:12px;background:none;border:none;font-size:22px;font-weight:900;color:#7a4a21}
+  .letter{white-space:pre-line;background:#fffaf0;border:3px dashed #c99a55;padding:16px;line-height:1.9}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+  .pick{background:#fff6d8;border:4px solid #7a4a21;padding:12px 6px;font-weight:900;text-align:center}
+  .pick .ico{font-size:32px;display:block;line-height:1.25}
+  .pick small{display:block;color:#8a5a2b;font-weight:600;margin-top:2px}
+  .pick.picked{background:#ffd9e4;border-color:#c23a5e;box-shadow:0 0 0 3px #ffb7c9}
+  .pick.gone{opacity:.35;text-decoration:line-through;transform:translate(30px,-26px) rotate(14deg);transition:.5s}
+  .big-btn{width:100%;background:#ffb84d;border:4px solid #4a2c17;box-shadow:0 5px 0 #4a2c17;padding:12px;font-weight:900;font-size:17px;margin-top:10px}
+  .big-btn:active{transform:translateY(4px);box-shadow:0 1px 0 #4a2c17}
+  .big-btn:disabled{opacity:.45;cursor:not-allowed}
+  .result{background:#fff6d8;border:4px solid #c23a5e;padding:14px;margin-top:14px;display:none;line-height:1.75}
+  .result.show{display:block}
+  .stage-emoji{font-size:76px;text-align:center;line-height:1.25;min-height:96px}
+  .stage-emoji.lift{animation:lift .35s steps(2)}
+  @keyframes lift{50%{transform:translateY(-14px) scale(1.06)}}
+  .meter{height:20px;background:#e8d5a0;border:3px solid #7a4a21;overflow:hidden;margin:10px 0}
+  .meter i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,#7fc96b 0 12px,#5da84e 12px 24px);transition:width .25s steps(4)}
+  .polaroids{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+  .polaroid{background:#fff;padding:8px 8px 10px;border:3px solid #d8c9a8;box-shadow:3px 4px 0 rgba(0,0,0,.15);transform:rotate(-2deg);text-align:center}
+  .polaroid:nth-child(2){transform:rotate(2deg)}
+  .polaroid .ph{height:92px;display:flex;align-items:center;justify-content:center;font-size:44px;border:2px solid #bcd6ea}
+  .polaroid .cap{font-size:12px;font-weight:800;margin-top:7px;line-height:1.5;color:#6b4a26}
+  .polaroid.locked{opacity:.55}
+  .snowman-view{text-align:center;padding:6px 0 2px}
+  .sm-ball{margin:0 auto;background:#fff;border:4px solid #b9d2e6;border-radius:50%;position:relative;transition:.4s}
+  .sm-head{width:64px;height:64px;z-index:3}
+  .sm-body{width:96px;height:84px;margin-top:-16px;z-index:2}
+  .sm-base{width:132px;height:96px;margin-top:-20px;z-index:1}
+  .sm-face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px}
+  .sm-scarf{position:absolute;left:6px;right:6px;bottom:-8px;height:16px;background:#c23a5e;border:3px solid rgba(0,0,0,.18);z-index:4}
+  .hidden-ball{opacity:0;transform:scale(.4)}
+  /* cake */
+  .cake-wrap{text-align:center;padding:8px 0 2px}
+  .candles{display:flex;justify-content:center;gap:20px;margin-bottom:-6px;position:relative;z-index:2}
+  .candle{background:none;border:none;padding:0;width:34px}
+  .candle .flame{font-size:30px;display:block;line-height:1;animation:bob .7s steps(2) infinite}
+  .candle.out .flame{opacity:.18;filter:grayscale(1);animation:none}
+  .candle .stick{display:block;width:12px;height:44px;margin:0 auto;background:repeating-linear-gradient(45deg,#ffb7c9 0 7px,#fff 7px 14px);border:3px solid #c98aa0}
+  .cake-emoji{font-size:118px;line-height:1.05}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);z-index:80;
+    background:#fff6d8;border:4px solid #7a4a21;box-shadow:0 0 0 3px #4a2c17;padding:10px 18px;font-weight:900;
+    opacity:0;pointer-events:none;transition:.3s;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #fxCanvas{position:fixed;inset:0;z-index:70;pointer-events:none}
+  @media (max-width:640px){
+    .scene{min-height:620px;height:78vh}
+    .cabin{transform:scale(.72);transform-origin:left bottom;left:1%}
+    .toolbar{grid-template-columns:repeat(2,1fr)}
+    .dialogue .portrait{flex-basis:70px}
+    .dialogue .text{font-size:16px}
+    .polaroids{grid-template-columns:1fr 1fr 1fr;gap:7px}
+    .polaroid .ph{height:66px;font-size:32px}
+    .mailbox{left:34%!important;bottom:34%!important}
+    .cake-table{right:1%!important;bottom:38%!important}
+    .cake-table .table{width:88px}
+    .mini-cake{font-size:38px}
+    .npc canvas{width:68px;height:84px}
+    .npc .tag{font-size:11px;padding:0 5px}
+    #npc-siyu{left:1%!important}
+    #npc-shutter{left:26%!important}
+    #npc-dumbbell{left:51%!important}
+    #npc-jiawen{left:76%!important}
+    #npc-axue{left:54%!important;bottom:27%!important}
+    #npc-star{left:46%!important;bottom:52%!important}
+    .rabbit{left:24%!important;bottom:30%!important}
+    [data-spot="pond"]{right:5%!important;bottom:28%!important}
+    [data-spot="pine"]{right:12%!important;bottom:54%!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud">
+    <div class="date">❄ 冬日 · 12月15日<small>CHEN SIYU · 25TH BIRTHDAY</small></div>
+    <div class="stats">
+      <span class="chip">⭐ <span id="starCount">0</span>/6</span>
+      <span class="chip"><span class="heart">♥</span> <span id="heartCount">0</span></span>
+      <button class="icon-btn" id="musicBtn" aria-label="音乐开关">🎵 音乐</button>
+      <button class="icon-btn" id="nightBtn" aria-label="昼夜切换">🌙 夜晚</button>
+      <button class="icon-btn" id="resetBtn" aria-label="重置小镇">↺ 重置</button>
+    </div>
+  </div>
+
+  <div class="quest">
+    <span>📜 <b>今日委托</b>：和头顶冒着「!」的居民聊聊天，集齐 6 颗冬日祝福星，解锁雪夜生日派对。路上别忘了拍照、热身、堆雪人。</span>
+    <div class="bar"><div class="fill" id="questFill"></div></div>
+  </div>
+
+  <div class="scene night" id="scene">
+    <div class="stars" id="stars"></div>
+    <div class="moon" id="moon"></div>
+    <div class="mountain m1"></div><div class="mountain m2"></div>
+    <div class="snowground"></div>
+    <div class="path"></div>
+    <div class="pond"></div>
+    <div class="fence"><div class="snowline"></div></div>
+
+    <div class="cabin">
+      <div class="chimney"></div><div class="smoke"></div>
+      <div class="roof"></div>
+      <div class="walls"></div>
+      <div class="lights" id="lights"></div>
+      <div class="sign">🏠 思宇小屋</div>
+      <div class="win l"></div><div class="win r"></div>
+      <div class="door"></div>
+    </div>
+
+    <button class="pine" data-pine style="right:16%;bottom:33%" aria-label="雪松"><span class="tier t1"></span><span class="tier t2"></span><span class="tier t3"></span><span class="snowcap"></span><span class="trunk"></span></button>
+    <button class="pine" data-pine style="left:36%;bottom:35%;transform:scale(.8)" aria-label="雪松"><span class="tier t1"></span><span class="tier t2"></span><span class="tier t3"></span><span class="snowcap"></span><span class="trunk"></span></button>
+
+    <button class="mailbox" id="mailboxBtn" aria-label="邮箱">
+      <span class="box"><span class="flag"></span></span><span class="post" style="display:block"></span>
+      <span class="tag">✉️ 邮箱</span>
+    </button>
+
+    <button class="cake-table locked" id="cakeBtn" aria-label="生日派对">
+      <span class="mini-cake">🎂</span><span class="table" style="display:block"></span>
+      <span class="tag" id="cakeTag">🔒 生日派对</span>
+    </button>
+
+    <button class="spot" data-spot="pine" style="right:20%;bottom:52%" aria-label="拍照点 雪松">✨📷</button>
+    <button class="spot" data-spot="pond" style="right:7%;bottom:16%" aria-label="拍照点 冰湖">✨📷</button>
+    <button class="spot" data-spot="cabin" style="left:9%;bottom:56%" aria-label="拍照点 小屋灯光">✨📷</button>
+
+    <button class="rabbit" id="rabbitBtn" style="left:47%;bottom:9%" aria-label="雪兔">🐇</button>
+
+    <div id="npcLayer"></div>
+    <canvas id="snowCanvas"></canvas>
+    <div class="flash" id="flash"></div>
+
+    <div class="dialogue" id="dialogue">
+      <button class="close-x" id="dlgClose" aria-label="关闭对话">✕</button>
+      <div class="portrait"><canvas id="dlgPortrait" width="84" height="104"></canvas></div>
+      <div class="body">
+        <div class="who" id="dlgWho"></div>
+        <div class="text" id="dlgText"></div>
+        <button class="next" id="dlgNext">继续 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="tool" id="albumBtn">📷 雪景相册<small id="albumSub">小镇里藏着 3 个拍照点 ✨</small></button>
+    <button class="tool" id="fitBtn">🏋️ 热身挑战<small>陪思宇举 12 下</small></button>
+    <button class="tool" id="snowmanBtn">⛄ 堆雪人<small>给小镇添个新朋友</small></button>
+    <button class="tool" id="worryBtn">🧹 烦恼回收站<small>奇怪的人和事，扔远点</small></button>
+    <button class="tool" id="cocoaBtn">☕ 调杯热可可<small>选 3 种配料试试</small></button>
+    <button class="tool primary" id="letterBtn">💌 读嘉雯的信<small>邮箱里那封</small></button>
+  </div>
+
+  <div class="inventory">
+    <b>🎒 思宇的背包</b>
+    <div class="inv-items" id="invItems"><span class="empty">还空着，去和居民们聊聊天吧</span></div>
+  </div>
+
+  <div class="footer">❄ 合肥雪夜小镇 · 只为陈思宇开放一天 ❄<br>一个人住的小屋，也可以热热闹闹、亮亮堂堂。</div>
+</div>
+
+<!-- letter -->
+<div class="overlay" id="letterOverlay"><div class="modal">
+  <button class="x" data-close aria-label="关闭">✕</button>
+  <h2>💌 给思宇的一封信</h2>
+  <div class="letter">思宇，生日快乐！
+
+25 岁啦。这一年多，你一个人跑去合肥工作，从刚步入职场的手忙脚乱，到现在能把日子一点点过出自己的样子——说真的，我一直觉得你很厉害。
+
+你多才多艺这件事，我可是认真的：镜头后面有你的眼睛，健身房里有你的自律，生活里还有好多别人学不来的小本事。这样的你，值得被生活好好对待。
+
+我知道最近这段日子没有那么顺利。没关系，雪下得再大，也总会停；奇怪的人、奇怪的事，就让它们像这小镇的烦恼雪球一样，被扔得远远的，不配占用你的好心情。
+
+新的一岁，愿你开开心心的。一个人住，也把饭做香、把屋子收拾亮、把周末安排满——一个人的生活，照样可以过得热气腾腾、闪闪发光。
+
+累了就歇一歇，想哭就哭一会儿，然后继续做那个又好看又有力量的陈思宇。
+
+生日快乐，我的朋友。
+—— 嘉雯
+2026 年 12 月 15 日，于雪夜</div>
+  <button class="big-btn" data-close>收好这封信 💗</button>
+</div></div>
+
+<!-- album -->
+<div class="overlay" id="albumOverlay"><div class="modal">
+  <button class="x" data-close aria-label="关闭">✕</button>
+  <h2>📷 思宇的雪景相册</h2>
+  <p>小镇里有 3 个闪着 ✨ 的拍照点，点一点就能按下快门。摄影师本人，请开始你的表演。</p>
+  <div class="polaroids" id="polaroids"></div>
+  <div class="result" id="albumResult"></div>
+  <button class="big-btn" data-close>继续逛小镇</button>
+</div></div>
+
+<!-- fitness -->
+<div class="overlay" id="fitOverlay"><div class="modal">
+  <button class="x" data-close aria-label="关闭">✕</button>
+  <h2>🏋️ 思宇的热身挑战</h2>
+  <p>健身的人，生日也不能落下热身。连点按钮，陪思宇举满 <b>12 下</b>——姿势标准，呼吸均匀。</p>
+  <div class="stage-emoji" id="fitEmoji">🏋️‍♀️</div>
+  <div class="meter"><i id="fitFill"></i></div>
+  <p style="text-align:center;font-weight:900" id="fitText">0 / 12 下，准备好了吗？</p>
+  <button class="big-btn" id="liftBtn">举一下！💪</button>
+  <div class="result" id="fitResult"></div>
+</div></div>
+
+<!-- snowman -->
+<div class="overlay" id="snowmanOverlay"><div class="modal">
+  <button class="x" data-close aria-label="关闭">✕</button>
+  <h2>⛄ 给小镇堆个雪人</h2>
+  <p id="snowmanHint">雪这么好，不堆一个说不过去。一步一步来。</p>
+  <div class="snowman-view">
+    <div class="sm-ball sm-head hidden-ball" id="smHead"><div class="sm-face">🥕</div><div class="sm-scarf" id="smScarf" style="display:none"></div></div>
+    <div class="sm-ball sm-body hidden-ball" id="smBody"><div class="sm-face" style="font-size:20px">● ●</div></div>
+    <div class="sm-ball sm-base hidden-ball" id="smBase"></div>
+  </div>
+  <div class="grid3" id="scarfRow" style="display:none">
+    <button class="pick" data-scarf="#c23a5e"><span class="ico">🧣</span>莓果红</button>
+    <button class="pick" data-scarf="#2e7fb8"><span class="ico">🧣</span>冰湖蓝</button>
+    <button class="pick" data-scarf="#f2a93b"><span class="ico">🧣</span>暖阳橙</button>
+  </div>
+  <button class="big-btn" id="snowmanBtn2">滚一个大雪球 ⚪</button>
+  <div class="result" id="snowmanResult"></div>
+</div></div>
+
+<!-- worries -->
+<div class="overlay" id="worryOverlay"><div class="modal">
+  <button class="x" data-close aria-label="关闭">✕</button>
+  <h2>🧹 烦恼回收站</h2>
+  <p>把这些不配进小镇的东西，一个个点掉、扔远。扔完之后，今晚只剩雪和蛋糕。</p>
+  <div class="grid3" id="worryGrid"></div>
+  <p style="font-weight:900;text-align:center" id="worryText">选一个，先扔它。</p>
+  <div class="result" id="worryResult"></div>
+  <button class="big-btn" data-close>神清气爽，继续逛</button>
+</div></div>
+
+<!-- cocoa -->
+<div class="overlay" id="cocoaOverlay"><div class="modal">
+  <button class="x" data-close aria-label="关闭">✕</button>
+  <h2>☕ 思宇专属热可可</h2>
+  <p>雪夜小屋的壁炉边，怎么能没有一杯热的。选 <b>3 种</b>配料，调一杯只属于今晚的。</p>
+  <div class="stage-emoji" id="cocoaEmoji">☕</div>
+  <div class="grid3" id="cocoaGrid"></div>
+  <button class="big-btn" id="brewBtn" disabled>还差 3 种配料</button>
+  <div class="result" id="cocoaResult"></div>
+</div></div>
+
+<!-- cake -->
+<div class="overlay" id="cakeOverlay"><div class="modal">
+  <button class="x" data-close aria-label="关闭">✕</button>
+  <h2 style="text-align:center">🎂 雪夜生日派对</h2>
+  <p style="text-align:center" id="cakeHint">6 颗祝福星集齐啦。先在心里许个愿——许大一点，25 岁值得。<br>然后一根一根，点灭蜡烛。</p>
+  <div class="cake-wrap">
+    <div class="candles" id="candles"></div>
+    <div class="cake-emoji">🎂</div>
+  </div>
+  <div class="result" id="cakeResult"></div>
+  <button class="big-btn" id="posterBtn" style="display:none">📸 保存生日海报</button>
+  <button class="big-btn" data-close>回到小镇</button>
+</div></div>
+
+<div class="toast" id="toast"></div>
+<canvas id="fxCanvas"></canvas>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const state={stars:0,hearts:0,items:[],talked:new Set(),photos:new Set(),fitDone:false,snowmanDone:false,worryDone:false,cocoaCount:0,rabbit:0,cakeDone:false};
+let toastTimer=null;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600);}
+function addItem(item){if(!state.items.includes(item)){state.items.push(item);renderInv();}}
+function renderInv(){
+  const box=$("#invItems");
+  box.innerHTML=state.items.length?state.items.map(i=>"<span>"+i+"</span>").join(""):'<span class="empty">还空着，去和居民们聊聊天吧</span>';
+}
+function addHeart(n){state.hearts+=n;$("#heartCount").textContent=state.hearts;}
+function addStar(){
+  state.stars=Math.min(6,state.stars+1);
+  $("#starCount").textContent=state.stars;
+  $("#questFill").style.width=(state.stars/6*100)+"%";
+  if(state.stars>=6){$("#cakeBtn").classList.remove("locked");$("#cakeTag").textContent="🎉 生日派对";toast("⭐ 6 颗祝福星集齐！生日派对解锁啦，点蛋糕！");fireworks();}
+}
+
+/* ---------- pixel sprites ---------- */
+function px(ctx,x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h);}
+function drawPerson(ctx,p){
+  // p: {hair,skin,coat,scarf,pants,acc}
+  ctx.clearRect(0,0,84,104);
+  px(ctx,22,6,40,14,p.hair); px(ctx,18,14,10,34,p.hair); px(ctx,56,14,10,34,p.hair); // hair
+  px(ctx,26,16,32,28,p.skin); // face
+  px(ctx,22,6,40,8,p.hair); // fringe
+  px(ctx,33,29,5,7,"#2b2118"); px(ctx,47,29,5,7,"#2b2118"); // eyes
+  px(ctx,28,37,7,4,"#ffb7c9"); px(ctx,50,37,7,4,"#ffb7c9"); // blush
+  px(ctx,39,39,7,3,"#c2546a"); // mouth
+  px(ctx,24,44,36,9,p.scarf); px(ctx,50,50,9,18,p.scarf); // scarf
+  px(ctx,20,53,44,30,p.coat); // coat
+  px(ctx,14,55,8,24,p.coat); px(ctx,62,55,8,24,p.coat); // arms
+  px(ctx,14,79,8,7,p.skin); px(ctx,62,79,8,7,p.skin);
+  px(ctx,38,56,8,24,"rgba(255,255,255,.35)");
+  px(ctx,26,83,13,14,p.pants); px(ctx,45,83,13,14,p.pants); // legs
+  px(ctx,24,97,16,7,"#4a2c17"); px(ctx,44,97,16,7,"#4a2c17"); // boots
+  if(p.acc==="camera"){px(ctx,32,62,20,14,"#333");px(ctx,38,65,8,8,"#9fd8f2");px(ctx,36,58,12,5,"#555");}
+  if(p.acc==="gift"){px(ctx,58,66,18,16,"#c23a5e");px(ctx,65,66,4,16,"#ffd94d");px(ctx,58,72,18,4,"#ffd94d");}
+  if(p.acc==="dumbbell"){px(ctx,6,72,26,6,"#555");px(ctx,4,64,8,22,"#333");px(ctx,26,64,8,22,"#333");}
+}
+function drawSnowman(ctx){
+  ctx.clearRect(0,0,84,104);
+  ctx.fillStyle="#fff";ctx.strokeStyle="#b9d2e6";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(42,80,24,0,7);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.arc(42,48,17,0,7);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.arc(42,24,13,0,7);ctx.fill();ctx.stroke();
+  px(ctx,34,20,4,4,"#222");px(ctx,46,20,4,4,"#222");
+  px(ctx,40,25,10,4,"#f2782c");
+  px(ctx,28,34,28,7,"#c23a5e");px(ctx,50,38,7,16,"#c23a5e");
+  px(ctx,40,46,4,4,"#222");px(ctx,40,56,4,4,"#222");
+  px(ctx,8,42,20,4,"#7a4a21");px(ctx,58,38,20,4,"#7a4a21");
+}
+function drawCameraChar(ctx){
+  ctx.clearRect(0,0,84,104);
+  px(ctx,14,26,56,42,"#3a3f4a");px(ctx,14,26,56,8,"#565e6e");
+  px(ctx,30,16,24,12,"#565e6e");
+  ctx.fillStyle="#223";ctx.beginPath();ctx.arc(42,48,15,0,7);ctx.fill();
+  ctx.fillStyle="#9fd8f2";ctx.beginPath();ctx.arc(42,48,9,0,7);ctx.fill();
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(38,44,3.5,0,7);ctx.fill();
+  px(ctx,60,32,7,7,"#ffd94d");
+  px(ctx,24,58,6,6,"#ffb7c9");px(ctx,54,58,6,6,"#ffb7c9");
+  px(ctx,28,70,10,18,"#565e6e");px(ctx,46,70,10,18,"#565e6e");
+  px(ctx,24,88,16,7,"#222");px(ctx,44,88,16,7,"#222");
+  px(ctx,6,40,8,20,"#3a3f4a");px(ctx,70,40,8,20,"#3a3f4a");
+}
+function drawDumbbellChar(ctx){
+  ctx.clearRect(0,0,84,104);
+  px(ctx,18,42,48,10,"#8a93a3");
+  px(ctx,6,26,14,42,"#3a3f4a");px(ctx,64,26,14,42,"#3a3f4a");
+  px(ctx,20,32,9,30,"#565e6e");px(ctx,55,32,9,30,"#565e6e");
+  px(ctx,36,43,4,6,"#222");px(ctx,45,43,4,6,"#222");
+  px(ctx,38,52,9,3,"#c2546a");
+  px(ctx,30,58,6,4,"#ffb7c9");px(ctx,49,58,6,4,"#ffb7c9");
+  px(ctx,28,70,10,18,"#565e6e");px(ctx,46,70,10,18,"#565e6e");
+  px(ctx,24,88,16,7,"#c23a5e");px(ctx,44,88,16,7,"#c23a5e");
+  px(ctx,30,18,24,9,"#e5486c"); // headband
+}
+function drawStarChar(ctx){
+  ctx.clearRect(0,0,84,104);
+  ctx.fillStyle="#ffd94d";ctx.strokeStyle="#d99a1f";ctx.lineWidth=3;
+  ctx.beginPath();
+  for(let i=0;i<10;i++){const r=i%2?16:34,a=-Math.PI/2+i*Math.PI/5;const x=42+Math.cos(a)*r,y=44+Math.sin(a)*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  ctx.closePath();ctx.fill();ctx.stroke();
+  px(ctx,34,40,5,7,"#7a4a00");px(ctx,46,40,5,7,"#7a4a00");
+  px(ctx,38,51,9,3,"#c2546a");
+  px(ctx,28,48,7,4,"#ffb7c9");px(ctx,50,48,7,4,"#ffb7c9");
+}
+const SPRITES={
+  siyu:c=>drawPerson(c,{hair:"#3a2a20",skin:"#ffd9b8",coat:"#c2546a",scarf:"#ffd94d",pants:"#3d4a6b",acc:"camera"}),
+  jiawen:c=>drawPerson(c,{hair:"#5a3a22",skin:"#ffe0c2",coat:"#2e7fb8",scarf:"#ffb7c9",pants:"#4a3a5e",acc:"gift"}),
+  axue:drawSnowman, shutter:drawCameraChar, dumbbell:drawDumbbellChar, star:drawStarChar
+};
+
+/* ---------- NPCs ---------- */
+const NPCS=[
+ {id:"siyu",name:"陈思宇 · 今天的主角",tag:"思宇 🎂",left:"6%",bottom:"5%",gift:"📷 思宇的相机",
+  lines:["咦，你也来啦？今天我 25 岁，雪下得刚刚好，像专门为我下的。",
+         "一个人住在合肥这一年多，我学会了好多事：自己做饭、自己修东西、自己给自己打气。",
+         "当然啦，拍照和健身这两样，我可一天都没落下。镜头和汗水，都是我的快乐源泉。",
+         "新的一岁没什么大愿望——开开心心的，把一个人的日子过得漂漂亮亮，就够了。"]},
+ {id:"jiawen",name:"嘉雯 · 远方来的朋友",tag:"嘉雯 💌",left:"76%",bottom:"5%",gift:"💌 嘉雯的信",
+  lines:["思宇！生日快乐！这座雪夜小镇，是我偷偷为你搭的，今晚只对你开放。",
+         "我知道最近有些日子不太顺，但你看，雪停之后天会亮的，奇怪的人和事，咱不跟他们纠缠。",
+         "你在合肥一个人把生活过得有模有样，我在远处看着，真的很为你骄傲。",
+         "25 岁啦，愿你被好运偏爱，被快乐包围。邮箱里还有我写给你的信，记得看。"]},
+ {id:"shutter",name:"快门君 · 摄影搭子",tag:"快门君 📷",left:"30%",bottom:"4%",gift:"🎞️ 一卷好运胶片",
+  lines:["咔嚓！思宇，生日快乐！刚才那张抓拍，你笑得比雪还亮。",
+         "你拍过的每一张照片我都记得——你眼睛里有光，看什么都温柔。",
+         "小镇里藏了 3 个闪着 ✨ 的拍照点，摄影师本人，去把今晚拍下来吧。",
+         "新的一岁，愿你的取景框里，永远有值得按下快门的风景。"]},
+ {id:"dumbbell",name:"哑铃君 · 健身教练",tag:"哑铃君 🏋️",left:"57%",bottom:"4%",gift:"💪 今日份力量",
+  lines:["思宇，生日快乐！先说好，今天的蛋糕热量，我批准了，不用还。",
+         "你这一身自律可不是白练的——能坚持健身的人，什么难关都能扛过去。",
+         "生活给你的重量，都是在帮你增肌。扛过去，你就又强了一点。",
+         "下面有个热身挑战，举满 12 下，教练亲自给你颁奖。"]},
+ {id:"axue",name:"阿雪 · 小镇雪人",tag:"阿雪 ⛄",left:"63%",bottom:"30%",gift:"❄️ 阿雪的雪花",
+  lines:["思宇，生日快乐。我是阿雪，在这儿站了一整个冬天，就等你来。",
+         "你知道吗，雪人最羡慕人类的一点，是你们能自己决定去哪里、爱什么。",
+         "一个人住一点都不可怕，你的小屋亮着灯，屋里有热饭和好音乐，这就叫家。",
+         "去堆一个属于你的雪人吧，给它系上你喜欢颜色的围巾。"]},
+ {id:"star",name:"星星精灵 · 许愿专员",tag:"星星精灵 ⭐",left:"44%",bottom:"34%",gift:"🌟 一颗许愿星",float:true,
+  lines:["叮——检测到今日寿星：陈思宇，2001 年 12 月 15 日出生，今天满 25 岁。",
+         "本精灵负责收集愿望。先剧透一下：你今年的愿望，星星们都很喜欢。",
+         "集齐 6 颗祝福星，就能去吹生日蜡烛。许愿的时候，记得许大一点。",
+         "还有一句悄悄话：你多才多艺又努力，好运气正在排队来找你呢。"]}
+];
+const npcLayer=$("#npcLayer");
+NPCS.forEach(n=>{
+  const b=document.createElement("button");
+  b.className="npc"+(n.float?" floaty":"");b.id="npc-"+n.id;
+  b.style.left=n.left;b.style.bottom=n.bottom;b.setAttribute("aria-label",n.name);
+  b.innerHTML='<span class="bubble">!</span><canvas width="84" height="104"></canvas><span class="shadow" style="display:block"></span><span class="tag">'+n.tag+"</span>";
+  SPRITES[n.id](b.querySelector("canvas").getContext("2d"));
+  b.onclick=()=>startDialogue(n);
+  npcLayer.appendChild(b);
+});
+
+/* dialogue with typewriter */
+let dlgNpc=null,dlgIdx=0,typeTimer=null,typing=false,fullLine="";
+function startDialogue(n){
+  dlgNpc=n;dlgIdx=0;
+  $("#dialogue").classList.add("show");
+  $("#dlgWho").textContent=n.name;
+  const c=$("#dlgPortrait").getContext("2d");c.clearRect(0,0,84,104);SPRITES[n.id](c);
+  showLine();pop();
+}
+function showLine(){
+  fullLine=dlgNpc.lines[dlgIdx];
+  const el=$("#dlgText");el.textContent="";typing=true;
+  $("#dlgNext").textContent=dlgIdx>=dlgNpc.lines.length-1?"收下祝福 ⭐":"继续 ▶";
+  let i=0;clearInterval(typeTimer);
+  typeTimer=setInterval(()=>{i++;el.textContent=fullLine.slice(0,i);if(i>=fullLine.length){clearInterval(typeTimer);typing=false;}},28);
+}
+$("#dlgNext").onclick=()=>{
+  if(typing){clearInterval(typeTimer);$("#dlgText").textContent=fullLine;typing=false;return;}
+  if(dlgIdx<dlgNpc.lines.length-1){dlgIdx++;showLine();pop();return;}
+  $("#dialogue").classList.remove("show");
+  if(!state.talked.has(dlgNpc.id)){
+    state.talked.add(dlgNpc.id);
+    $("#npc-"+dlgNpc.id).classList.add("done");
+    addItem(dlgNpc.gift);addHeart(2);addStar();chime();
+    toast("⭐ 获得一颗冬日祝福星！背包里多了「"+dlgNpc.gift+"」");
+  }else toast("💗 "+dlgNpc.name.split(" ")[0]+" 又对你笑了一下。");
+};
+$("#dlgClose").onclick=()=>{clearInterval(typeTimer);$("#dialogue").classList.remove("show");};
+
+/* ---------- scene deco ---------- */
+(function(){
+  const st=$("#stars");
+  for(let i=0;i<70;i++){const s=document.createElement("i");s.style.left=Math.random()*100+"%";s.style.top=Math.random()*100+"%";s.style.animationDelay=(Math.random()*1.6)+"s";st.appendChild(s);}
+  const cols=["#ff8fab","#ffd94d","#8fd0a8","#8fc3e8","#c9a8e8"];
+  const li=$("#lights");
+  for(let i=0;i<9;i++){const d=document.createElement("i");d.style.background=cols[i%5];d.style.boxShadow="0 0 10px 3px "+cols[i%5];d.style.animationDelay=(i*.13)+"s";li.appendChild(d);}
+})();
+/* snowfall */
+(function(){
+  const cv=$("#snowCanvas"),ctx=cv.getContext("2d");let W,H,flakes=[];
+  function resize(){const r=$("#scene").getBoundingClientRect();W=cv.width=r.width;H=cv.height=r.height;
+    flakes=Array.from({length:130},()=>({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.6,s:.4+Math.random()*1.1,ph:Math.random()*6.28}));}
+  resize();addEventListener("resize",resize);
+  (function loop(t){ctx.clearRect(0,0,W,H);ctx.fillStyle="rgba(255,255,255,.92)";
+    flakes.forEach(f=>{f.y+=f.s;f.x+=Math.sin(t/900+f.ph)*.35;if(f.y>H+4){f.y=-4;f.x=Math.random()*W;}
+      ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill();});
+    requestAnimationFrame(loop);})(0);
+})();
+/* pines shake snow */
+$$("[data-pine]").forEach(p=>p.onclick=()=>{p.classList.remove("shaking");void p.offsetWidth;p.classList.add("shaking");pop();toast("🌲 哗啦——雪松抖下一身雪，像在给你鼓掌。");});
+/* rabbit secret */
+$("#rabbitBtn").onclick=()=>{
+  state.rabbit++;pop();
+  if(state.rabbit===1)toast("🐇 雪兔看了你一眼，耳朵动了动。");
+  else if(state.rabbit===2)toast("🐇 它好像想说什么……再点一下？");
+  else if(state.rabbit===3){addHeart(3);addItem("🥕 雪兔的胡萝卜");chime();toast("🐇 雪兔送你一根胡萝卜：「生日快乐，胡萝卜分你一半！」♥+3");}
+  else toast("🐇 雪兔在雪地里蹦蹦跳跳，今天它也很开心。");
+};
+
+/* ---------- modals ---------- */
+function open(id){$("#"+id).classList.add("show");}
+$$(".overlay").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)o.classList.remove("show");}));
+$$("[data-close]").forEach(b=>b.onclick=()=>b.closest(".overlay").classList.remove("show"));
+$("#mailboxBtn").onclick=()=>{open("letterOverlay");pop();};
+$("#letterBtn").onclick=()=>{open("letterOverlay");pop();};
+$("#resetBtn").onclick=()=>location.reload();
+$("#nightBtn").onclick=e=>{
+  const s=$("#scene");s.classList.toggle("night");
+  e.currentTarget.textContent=s.classList.contains("night")?"☀️ 白天":"🌙 夜晚";pop();
+};
+
+/* ---------- photography ---------- */
+const PHOTOS={
+  pine:{emoji:"🌲❄️",bg:"linear-gradient(#2c4470,#7ba3bd)",title:"雪松与月亮",cap:"雪松披着雪，月亮在枝头站岗。"},
+  pond:{emoji:"⛸️🧊",bg:"linear-gradient(#8fc3e8,#d6f0fc)",title:"冰湖倒影",cap:"冰面把整片星空都收了进去。"},
+  cabin:{emoji:"🏠💡",bg:"linear-gradient(#3a2a4e,#c2546a)",title:"小屋的灯",cap:"一个人的小屋，灯亮着，就是家。"}
+};
+function renderAlbum(){
+  $("#polaroids").innerHTML=Object.entries(PHOTOS).map(([k,p])=>{
+    const got=state.photos.has(k);
+    return '<div class="polaroid'+(got?"":" locked")+'"><div class="ph" style="background:'+(got?p.bg:"#e8eef4")+'">'+(got?p.emoji:"❔")+'</div><div class="cap">'+(got?p.title+"<br>"+p.cap:"还没拍到<br>去找 ✨📷 吧")+"</div></div>";
+  }).join("");
+  $("#albumSub").textContent="已拍到 "+state.photos.size+" / 3 张雪景";
+  if(state.photos.size>=3){const r=$("#albumResult");r.classList.add("show");
+    r.innerHTML="🏆 <b>雪夜摄影展 · 圆满落幕！</b><br>三张照片，三种温柔。思宇的镜头里，连冬天都是暖的。";}
+}
+$$(".spot").forEach(sp=>sp.onclick=()=>{
+  const k=sp.dataset.spot;
+  if(state.photos.has(k)){toast("📷 这张已经拍过啦，在相册里躺着呢。");return;}
+  const f=$("#flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
+  shutterSound();state.photos.add(k);sp.classList.add("done");sp.textContent="✓📷";
+  addItem("🖼️ "+PHOTOS[k].title);addHeart(1);renderAlbum();
+  toast("咔嚓！拍到「"+PHOTOS[k].title+"」（"+state.photos.size+"/3）");
+  if(state.photos.size>=3)setTimeout(()=>{chime();toast("🏆 三张雪景集齐！点「雪景相册」看看你的作品。");},700);
+});
+$("#albumBtn").onclick=()=>{renderAlbum();open("albumOverlay");pop();};
+
+/* ---------- fitness ---------- */
+let reps=0;
+const CHEERS=["姿势标准！","呼吸均匀！","核心收紧！","这就是自律的力量！","教练都看呆了！","汗水是快乐的形状！","稳住，思宇！","肌肉在为你鼓掌！","快了快了！","最后一组冲刺！","就差一下！","完成！！！"];
+$("#fitBtn").onclick=()=>{open("fitOverlay");pop();};
+$("#liftBtn").onclick=()=>{
+  if(state.fitDone){toast("💪 今天的量够啦，生日要留点力气吃蛋糕。");return;}
+  reps++;pop();
+  const e=$("#fitEmoji");e.classList.remove("lift");void e.offsetWidth;e.classList.add("lift");
+  $("#fitFill").style.width=(reps/12*100)+"%";
+  $("#fitText").textContent=reps+" / 12 下 · "+CHEERS[reps-1];
+  if(reps>=12){
+    state.fitDone=true;addHeart(3);addItem("🏅 热身挑战奖牌");chime();confettiBurst();
+    const r=$("#fitResult");r.classList.add("show");
+    r.innerHTML="🏅 <b>热身完成，颁奖！</b><br>哑铃君说：能把健身坚持下来的人，生活的重量只会让她更强。思宇，25 岁继续闪闪发光、健健康康！♥+3";
+  }
+};
+
+/* ---------- snowman ---------- */
+let smStage=0;
+$("#snowmanBtn").onclick=()=>{open("snowmanOverlay");pop();};
+$("#snowmanBtn2").onclick=()=>{
+  const btn=$("#snowmanBtn2"),hint=$("#snowmanHint");
+  if(smStage===0){$("#smBase").classList.remove("hidden-ball");smStage=1;btn.textContent="再滚一个中雪球 ⚪";hint.textContent="好大的底座！稳稳的，像思宇的生活根基。";pop();}
+  else if(smStage===1){$("#smBody").classList.remove("hidden-ball");smStage=2;btn.textContent="放上小脑袋 ⛄";hint.textContent="肚子圆滚滚的，一看就吃得饱、睡得香。";pop();}
+  else if(smStage===2){$("#smHead").classList.remove("hidden-ball");smStage=3;btn.style.display="none";$("#scarfRow").style.display="grid";hint.textContent="胡萝卜鼻子装好啦！最后，给它选一条围巾吧。";pop();}
+};
+$$("[data-scarf]").forEach(b=>b.onclick=()=>{
+  if(state.snowmanDone)return;
+  const sc=$("#smScarf");sc.style.background=b.dataset.scarf;sc.style.display="block";
+  $("#scarfRow").style.display="none";state.snowmanDone=true;
+  addHeart(2);addItem("⛄ 小雪人的围巾");chime();confettiBurst();
+  $("#snowmanHint").textContent="完成啦！它叫「小合肥」，从今晚起陪你看雪。";
+  const r=$("#snowmanResult");r.classList.add("show");
+  r.innerHTML="⛄ <b>新朋友诞生！</b><br>一个人的小镇，也能慢慢热闹起来——雪人、雪兔、星星，还有远方的朋友，都在陪你。♥+2";
+});
+
+/* ---------- worries ---------- */
+const WORRIES=[
+ {ico:"🙄",name:"奇怪的人",say:"扔掉啦。奇怪的人，不配进思宇的取景框。"},
+ {ico:"🌀",name:"奇怪的事",say:"飞远啦。奇怪的事，就让它随风去吧。"},
+ {ico:"🌧️",name:"不开心的日子",say:"回收完毕。雨天会过去，雪夜之后是晴天。"},
+ {ico:"💭",name:"自我怀疑",say:"扔掉啦。思宇明明多才多艺又努力，怀疑什么呢。"},
+ {ico:"📉",name:"不顺的小插曲",say:"清走啦。小插曲只是插曲，主线剧情是快乐。"},
+ {ico:"🥱",name:"疲惫和内耗",say:"回收啦。今晚只许休息，不许内耗。"}
+];
+let worryLeft=WORRIES.length;
+$("#worryGrid").innerHTML=WORRIES.map((w,i)=>'<button class="pick" data-worry="'+i+'"><span class="ico">'+w.ico+"</span>"+w.name+"</button>").join("");
+$$("[data-worry]").forEach(b=>b.onclick=()=>{
+  if(b.classList.contains("gone"))return;
+  b.classList.add("gone");b.disabled=true;worryLeft--;pop();
+  $("#worryText").textContent=WORRIES[+b.dataset.worry].say;
+  if(worryLeft===0&&!state.worryDone){
+    state.worryDone=true;addHeart(3);addItem("🛡️ 奇怪的人和事绕道盾");chime();confettiBurst();
+    const r=$("#worryResult");r.classList.add("show");
+    r.innerHTML="🛡️ <b>回收站清空，护盾到账！</b><br>从今晚起，奇怪的人和事自动绕道。思宇的时间和好心情，只留给值得的人和事。♥+3";
+  }
+});
+$("#worryBtn").onclick=()=>{open("worryOverlay");pop();};
+
+/* ---------- cocoa ---------- */
+const TOPPINGS=[
+ {ico:"🍫",name:"黑巧克力"},{ico:"☁️",name:"棉花糖"},{ico:"🍓",name:"草莓"},
+ {ico:"🌰",name:"烤榛子"},{ico:"🍯",name:"蜂蜜"},{ico:"✨",name:"星星糖"}
+];
+let picked=new Set();
+$("#cocoaGrid").innerHTML=TOPPINGS.map((t,i)=>'<button class="pick" data-top="'+i+'"><span class="ico">'+t.ico+"</span>"+t.name+"</button>").join("");
+function cocoaUpdate(){
+  const btn=$("#brewBtn");
+  btn.disabled=picked.size!==3;
+  btn.textContent=picked.size===3?"开始调制 ☕":("还差 "+(3-picked.size)+" 种配料");
+  $("#cocoaEmoji").textContent="☕"+[...picked].map(i=>TOPPINGS[i].ico).join("");
+}
+$$("[data-top]").forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.top;
+  if(picked.has(i)){picked.delete(i);b.classList.remove("picked");}
+  else if(picked.size<3){picked.add(i);b.classList.add("picked");}
+  else{toast("☕ 三种就够啦，贪心会溢出来哦。");return;}
+  pop();cocoaUpdate();
+});
+$("#brewBtn").onclick=()=>{
+  const names=[...picked].map(i=>TOPPINGS[i].name);
+  let title,desc;
+  if(picked.has(5)) {title="星星可可";desc="星星糖在杯子里闪啊闪——这一杯敬思宇的愿望，都会实现的。";}
+  else if(picked.has(2)&&picked.has(1)){title="草莓云朵可可";desc="甜甜软软，像被好朋友抱了一下。生活再忙，也要给自己留一点甜。";}
+  else if(picked.has(0)&&picked.has(3)){title="力量可可";desc="浓郁醇厚，健身教练认证：喝完这杯，明天又是元气满满的一天。";}
+  else if(picked.has(4)){title="蜂蜜暖心可可";desc="暖意从手心一直到心里。一个人的夜晚，也能被自己照顾得很好。";}
+  else{title="雪夜特调可可";desc="独一无二的配方，就像独一无二的思宇。好喝！";}
+  state.cocoaCount++;addHeart(1);chime();
+  if(state.cocoaCount===1)addItem("☕ 思宇特调可可");
+  const r=$("#cocoaResult");r.classList.add("show");
+  r.innerHTML="☕ <b>"+title+"</b>（"+names.join(" + ")+"）<br>"+desc+" ♥+1<br><small>换个搭配，还能调出别的味道哦。</small>";
+};
+$("#cocoaBtn").onclick=()=>{open("cocoaOverlay");pop();};
+
+/* ---------- cake finale ---------- */
+let candlesLit=5;
+$("#candles").innerHTML=Array.from({length:5},()=>'<button class="candle" aria-label="蜡烛"><span class="flame">🔥</span><span class="stick"></span></button>').join("");
+$$(".candle").forEach(c=>c.onclick=()=>{
+  if(c.classList.contains("out"))return;
+  c.classList.add("out");candlesLit--;pop();
+  if(candlesLit>0){$("#cakeHint").innerHTML="呼——还剩 "+candlesLit+" 根。愿望许好了吗？继续吹。";return;}
+  state.cakeDone=true;addHeart(5);addItem("🎂 25岁生日蛋糕");chime();fireworks();
+  $("#cakeHint").innerHTML="🎉 <b>蜡烛全部吹灭，愿望已送达星星精灵处！</b>";
+  const r=$("#cakeResult");r.classList.add("show");
+  r.innerHTML="🎂 <b>陈思宇，25 岁生日快乐！</b><br>愿你新的一岁：身体健健康康，镜头里有光，日子里有糖；奇怪的人和事绕道而行，喜欢的人和事纷至沓来。<br>一个人在合肥，也要把生活过得热气腾腾、闪闪发光——你已经在这么做了，继续就好。♥+5<br><br>—— 嘉雯 和雪夜小镇全体居民";
+  $("#posterBtn").style.display="block";
+});
+$("#cakeBtn").onclick=()=>{
+  if(state.stars<6){toast("🔒 还差 "+(6-state.stars)+" 颗祝福星，先去和头顶冒「!」的居民聊聊天吧。");pop();return;}
+  open("cakeOverlay");pop();
+};
+
+/* ---------- poster ---------- */
+$("#posterBtn").onclick=()=>{
+  const cv=document.createElement("canvas");cv.width=900;cv.height=1200;
+  const c=cv.getContext("2d");
+  const g=c.createLinearGradient(0,0,0,1200);g.addColorStop(0,"#16224d");g.addColorStop(.55,"#2c4470");g.addColorStop(.56,"#dbe9f6");g.addColorStop(1,"#eef6fc");
+  c.fillStyle=g;c.fillRect(0,0,900,1200);
+  c.fillStyle="#fff3c4";c.beginPath();c.arc(740,150,58,0,7);c.fill();
+  for(let i=0;i<160;i++){c.fillStyle="rgba(255,255,255,"+(0.35+Math.random()*0.65)+")";c.beginPath();c.arc(Math.random()*900,Math.random()*1150,1.5+Math.random()*3,0,7);c.fill();}
+  c.textAlign="center";
+  c.font="120px serif";c.fillText("🎂",450,430);
+  c.fillStyle="#fff6d8";c.font="900 74px 'PingFang SC','Microsoft YaHei',sans-serif";
+  c.fillText("陈思宇，生日快乐",450,560);
+  c.font="700 40px 'PingFang SC','Microsoft YaHei',sans-serif";c.fillStyle="#ffd9e4";
+  c.fillText("25 岁 · 2026 年 12 月 15 日",450,632);
+  c.fillStyle="#3a4a6b";c.font="600 36px 'PingFang SC','Microsoft YaHei',sans-serif";
+  const lines=["愿你开开心心，健健康康","镜头里有光，日子里有糖","奇怪的人和事，统统绕道","一个人的生活，也过得闪闪发光"];
+  lines.forEach((l,i)=>c.fillText(l,450,760+i*58));
+  c.font="44px serif";c.fillText("⭐".repeat(Math.max(1,state.stars)),450,1040);
+  c.fillStyle="#6b7a99";c.font="600 30px 'PingFang SC','Microsoft YaHei',sans-serif";
+  c.fillText("—— 嘉雯 · 合肥雪夜小镇",450,1120);
+  const a=document.createElement("a");a.download="思宇25岁生日海报.png";a.href=cv.toDataURL("image/png");a.click();
+  toast("📸 海报保存好啦，发给朋友圈炫耀一下吧。");
+};
+
+/* ---------- audio (all synthesized, no external files) ---------- */
+let AC=null,musicOn=false,musicTimer=null,noteIdx=0;
+function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();return AC;}
+function tone(freq,dur,type,vol,when){
+  try{const ctx=ac(),o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+(when||0);
+  o.type=type||"sine";o.frequency.value=freq;
+  g.gain.setValueAtTime(vol||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+.02);}catch(e){}
+}
+function pop(){tone(660,.09,"triangle",.08);}
+function chime(){[784,988,1175,1568].forEach((f,i)=>tone(f,.35,"sine",.1,i*.09));}
+function shutterSound(){
+  try{const ctx=ac(),len=ctx.sampleRate*.07,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  const src=ctx.createBufferSource();src.buffer=buf;
+  const f=ctx.createBiquadFilter();f.type="highpass";f.frequency.value=1800;
+  const g=ctx.createGain();g.gain.value=.25;src.connect(f);f.connect(g);g.connect(ctx.destination);src.start();}catch(e){}
+  tone(1200,.06,"square",.05,.02);
+}
+const MELODY=[523,659,784,659,880,784,659,587,523,659,784,988,880,784,659,587,523,587,659,587,523,0,392,0];
+$("#musicBtn").onclick=e=>{
+  musicOn=!musicOn;
+  e.currentTarget.textContent=musicOn?"🔇 静音":"🎵 音乐";
+  if(musicOn){ac();const step=()=>{const f=MELODY[noteIdx%MELODY.length];noteIdx++;
+    if(f){tone(f,.42,"triangle",.07);tone(f/2,.42,"sine",.045);}musicTimer=setTimeout(step,340);};step();
+    toast("🎵 小镇的雪夜八音盒响起来啦。");}
+  else clearTimeout(musicTimer);
+};
+
+/* ---------- confetti / fireworks ---------- */
+const fx=$("#fxCanvas"),fxc=fx.getContext("2d");let parts=[],fxRunning=false;
+function fxResize(){fx.width=innerWidth;fx.height=innerHeight;}fxResize();addEventListener("resize",fxResize);
+const FXCOLS=["#ff8fab","#ffd94d","#8fd0a8","#8fc3e8","#c9a8e8","#ffffff"];
+function burst(x,y,n,speed){
+  for(let i=0;i<n;i++){const a=Math.random()*6.28,v=(0.4+Math.random())*speed;
+    parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,g:.09,life:60+Math.random()*50,c:FXCOLS[i%6],s:3+Math.random()*5});}
+  if(!fxRunning){fxRunning=true;requestAnimationFrame(fxLoop);}
+}
+function fxLoop(){
+  fxc.clearRect(0,0,fx.width,fx.height);
+  parts=parts.filter(p=>p.life>0);
+  parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.life--;
+    fxc.fillStyle=p.c;fxc.globalAlpha=Math.min(1,p.life/40);fxc.fillRect(p.x,p.y,p.s,p.s);});
+  fxc.globalAlpha=1;
+  if(parts.length)requestAnimationFrame(fxLoop);else{fxRunning=false;fxc.clearRect(0,0,fx.width,fx.height);}
+}
+function confettiBurst(){burst(innerWidth/2,innerHeight/3,70,5);}
+function fireworks(){
+  let i=0;const iv=setInterval(()=>{burst(innerWidth*(0.2+Math.random()*0.6),innerHeight*(0.15+Math.random()*0.3),60,6);
+    if(++i>=6)clearInterval(iv);},380);
+}
+renderInv();renderAlbum();
+</script>
+</body>
+</html>
