@@ -130,7 +130,7 @@
   .cake-table.locked .mini-cake{filter:grayscale(.75) drop-shadow(3px 3px 0 rgba(0,0,0,.25));opacity:.75}
   @keyframes bob{50%{transform:translateY(-6px)}}
   /* NPCs */
-  .npc{position:absolute;z-index:6;background:none;border:none;padding:0;text-align:center;transition:transform .15s}
+  .npc{position:absolute;z-index:12;background:none;border:none;padding:0;text-align:center;transition:transform .15s}
   .npc:hover{transform:translateY(-4px)}
   .npc canvas{display:block;margin:0 auto;image-rendering:pixelated;filter:drop-shadow(3px 4px 0 rgba(0,0,0,.22))}
   .npc .bubble{position:absolute;top:-30px;left:50%;transform:translateX(-50%);background:#fff;border:3px solid #4a2c17;
@@ -223,11 +223,11 @@
     .dialogue .portrait{flex-basis:66px}
     .dialogue .text{font-size:15.5px}
     .mailbox{left:auto;right:3%;top:15%;bottom:auto;transform:scale(.82)}
-    .cake-table{right:1%;bottom:40%;transform:scale(.78)}
+    .cake-table{right:1%;bottom:54%;transform:scale(.66)}
     .garden{transform:scale(.92);transform-origin:left bottom}
     #npcLayer .npc:nth-child(1){left:38%!important;bottom:29%!important}
-    #npcLayer .npc:nth-child(2){left:60%!important;bottom:16%!important}
-    #npcLayer .npc:nth-child(3){left:74%!important;bottom:31%!important}
+    #npcLayer .npc:nth-child(2){left:55%!important;bottom:15%!important}
+    #npcLayer .npc:nth-child(3){left:67%!important;bottom:29%!important}
     #npcLayer .npc:nth-child(4){left:13%!important;bottom:27%!important}
     #npcLayer .npc:nth-child(5){right:2%!important;bottom:11%!important}
     #npcLayer .npc:nth-child(6){left:34%!important;top:12%!important}
@@ -245,6 +245,7 @@
       <span class="chip">⭐ <span id="goldCount">0</span></span>
       <button class="icon-btn" id="musicBtn" type="button">♪ 音乐：关</button>
       <button class="icon-btn" id="nightBtn" type="button">🌙 夜晚</button>
+      <button class="icon-btn" id="resetBtn" type="button">↺ 重置小镇</button>
     </div>
   </div>
 
@@ -810,6 +811,25 @@ $("#posterBtn").addEventListener("click",()=>{
   x.fillText("—— 爱你的嘉雯",450,1150);
   const a=document.createElement("a");a.download="维姐生日快乐.png";a.href=c.toDataURL("image/png");a.click();
   toast("🖼 海报生成好啦，可以保存下来发给维姐");
+});
+
+/* reset to untouched state */
+$("#resetBtn").addEventListener("click",()=>{
+  state.stars.clear();state.gold=0;state.inv=[];state.herbs.clear();state.chicken=0;state.brewed=0;
+  $$(".npc.done").forEach(n=>n.classList.remove("done"));
+  $$(".plot.harvested").forEach(n=>n.classList.remove("harvested"));
+  $("#invItems").innerHTML='<span class="empty">还是空的——去和大家聊聊天、采采药草吧</span>';
+  $("#cakeBtn").classList.add("locked");$("#cakeTag").textContent="🔒 生日派对";
+  $("#dialogue").classList.remove("show");
+  $$(".overlay.show").forEach(o=>o.classList.remove("show"));
+  picked.clear();$$(".bottle.picked").forEach(b=>b.classList.remove("picked"));
+  const bb=$("#brewBtn");bb.disabled=true;bb.textContent="开始调配（已选 0/3）";
+  $("#potionResult").classList.remove("show");$("#cauldron").textContent="🫕";
+  $("#wishInput").value="";
+  $("#scene").classList.remove("night");$("#nightBtn").textContent="🌙 夜晚";
+  if(musicOn){musicOn=false;clearInterval(musicTimer);$("#musicBtn").textContent="♪ 音乐：关";}
+  updateQuest();pop();
+  toast("↺ 已经回到刚打开的样子啦，祝福星 0/6，可以放心发给维姐自己点");
 });
 
 /* welcome */
