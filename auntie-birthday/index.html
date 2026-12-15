@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#79c7e3">
+<meta name="description" content="一座为维姐（婶婶）准备的生日小镇：点一点小镇居民，收集祝福星，调一瓶生日药水，再一起吹蜡烛。">
+<title>给维姐的生日小镇 · 生日快乐</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    color:#4a2c17;background:#2f6b4f;
+    background-image:radial-gradient(#3d8563 2px,transparent 2.5px),radial-gradient(#285c43 2px,transparent 2.5px);
+    background-size:34px 34px,34px 34px;background-position:0 0,17px 17px;
+    min-height:100vh;padding:14px 10px 28px;
+  }
+  button{font:inherit;cursor:pointer}
+  .wrap{max-width:1120px;margin:0 auto}
+  /* ---------- HUD ---------- */
+  .hud{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;
+    background:#f7e3ae;border:4px solid #7a4a21;box-shadow:0 0 0 3px #4a2c17,0 8px 0 rgba(0,0,0,.25);
+    padding:8px 12px;margin-bottom:12px;image-rendering:pixelated;
+  }
+  .hud .date{font-weight:800;letter-spacing:.06em}
+  .hud .date small{display:block;font-weight:600;color:#8a5a2b;font-size:12px;letter-spacing:.14em}
+  .hud .stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chip{background:#fff6d8;border:3px solid #7a4a21;padding:4px 10px;font-weight:800;font-size:14px;box-shadow:inset 0 -3px 0 #ecd28f}
+  .chip .heart{color:#e5486c}
+  .icon-btn{background:#8fd0a8;border:3px solid #4a2c17;box-shadow:0 3px 0 #4a2c17;padding:5px 12px;font-weight:800;color:#23402e}
+  .icon-btn:active{transform:translateY(3px);box-shadow:none}
+  .quest{
+    background:#fff6d8;border:4px solid #7a4a21;box-shadow:0 0 0 3px #4a2c17;
+    padding:10px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+  }
+  .quest b{color:#a34d12}
+  .quest .bar{flex:1;min-width:160px;height:18px;background:#e8d5a0;border:3px solid #7a4a21;position:relative;overflow:hidden}
+  .quest .fill{height:100%;width:0;background:repeating-linear-gradient(45deg,#ffb84d 0 12px,#ff9d2e 12px 24px);transition:width .6s steps(8)}
+  /* ---------- Scene ---------- */
+  .scene{
+    position:relative;height:min(72vh,660px);min-height:560px;overflow:hidden;
+    border:5px solid #4a2c17;box-shadow:0 0 0 3px #7a4a21,0 14px 0 rgba(0,0,0,.28);
+    background:linear-gradient(#7ecbe8 0 42%,#a8dcb0 42% 58%,#69b96a 58% 100%);
+    transition:background 1s;
+  }
+  .scene.night{background:linear-gradient(#1d2a5e 0 42%,#33506e 42% 58%,#2c5a44 58% 100%)}
+  .sun{position:absolute;top:34px;right:7%;width:64px;height:64px;background:#ffd94d;box-shadow:0 0 0 8px rgba(255,217,77,.35),0 0 44px 18px rgba(255,217,77,.55);transition:.8s}
+  .scene.night .sun{background:#f4f1d8;box-shadow:0 0 0 6px rgba(244,241,216,.25),0 0 34px 12px rgba(244,241,216,.4)}
+  .stars{position:absolute;inset:0 0 55% 0;opacity:0;transition:1s;pointer-events:none}
+  .scene.night .stars{opacity:1}
+  .stars i{position:absolute;width:5px;height:5px;background:#fff;animation:twinkle 1.6s steps(2) infinite}
+  @keyframes twinkle{50%{opacity:.25}}
+  .cloud{position:absolute;width:110px;height:28px;background:#fff;opacity:.92;animation:drift linear infinite}
+  .cloud::before,.cloud::after{content:"";position:absolute;background:#fff}
+  .cloud::before{width:52px;height:26px;left:16px;top:-18px}
+  .cloud::after{width:38px;height:20px;right:12px;top:-12px}
+  .scene.night .cloud{opacity:.28}
+  @keyframes drift{from{transform:translateX(-160px)}to{transform:translateX(1180px)}}
+  .mountain{position:absolute;bottom:44%;width:0;height:0;border-left:150px solid transparent;border-right:150px solid transparent;border-bottom:170px solid #7fa8a0}
+  .mountain::after{content:"";position:absolute;left:-38px;top:0;border-left:38px solid transparent;border-right:38px solid transparent;border-bottom:46px solid #fff}
+  .mountain.m1{left:-40px}.mountain.m2{right:2%;transform:scale(.78);border-bottom-color:#6f9a93}
+  .scene.night .mountain{border-bottom-color:#3c5a66}
+  .grass{position:absolute;left:0;right:0;bottom:0;height:44%;
+    background:
+      radial-gradient(#7cc47a 3px,transparent 3.5px),
+      radial-gradient(#57a85e 3px,transparent 3.5px),
+      linear-gradient(#6fbe6d,#4f9e57);
+    background-size:46px 30px,46px 30px,100% 100%;background-position:0 0,23px 15px,0 0}
+  .scene.night .grass{filter:brightness(.62)}
+  .path{position:absolute;left:43%;bottom:-4%;width:15%;height:52%;background:#e8cf9a;
+    clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);
+    background-image:radial-gradient(#d9ba7c 4px,transparent 4.5px);background-size:34px 26px}
+  .pond{position:absolute;right:3%;bottom:4%;width:23%;height:15%;background:#5db8d6;border:5px solid #3f8fb0;border-radius:50%;
+    box-shadow:inset 0 0 0 6px #8fd4ea}
+  .pond::after{content:"";position:absolute;left:18%;top:34%;width:34%;height:8px;background:#cdeffb;opacity:.8}
+  .scene.night .pond{background:#2c6d96}
+  /* house */
+  .house{position:absolute;left:3.5%;bottom:33%;width:270px;height:210px;z-index:3}
+  .house .roof{position:absolute;left:-14px;right:-14px;top:0;height:74px;background:#b8552f;
+    clip-path:polygon(50% 0,100% 100%,0 100%);
+    background-image:repeating-linear-gradient(0deg,transparent 0 14px,rgba(0,0,0,.18) 14px 18px)}
+  .house .walls{position:absolute;left:14px;right:14px;top:64px;bottom:0;background:#f6e2b8;border:5px solid #7a4a21;
+    background-image:repeating-linear-gradient(90deg,transparent 0 30px,rgba(122,74,33,.14) 30px 33px)}
+  .house .door{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:52px;height:88px;background:#8a5a2b;border:4px solid #5c3a17}
+  .house .door::after{content:"";position:absolute;right:7px;top:44px;width:8px;height:8px;background:#ffd94d}
+  .house .win{position:absolute;top:92px;width:46px;height:42px;background:#bfe9f5;border:4px solid #7a4a21;box-shadow:inset 0 0 0 3px #fff}
+  .house .win.l{left:38px}.house .win.r{right:38px}
+  .scene.night .house .win{background:#ffd97a;box-shadow:0 0 22px 6px rgba(255,201,77,.75)}
+  .house .sign{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:#fff6d8;border:4px solid #7a4a21;
+    padding:2px 12px;font-weight:900;letter-spacing:.18em;white-space:nowrap;z-index:2}
+  .house .sign .cross{color:#2e9e6b;font-weight:900}
+  .chimney{position:absolute;right:34px;top:-26px;width:30px;height:52px;background:#9a6a4a;border:4px solid #6e4525}
+  .smoke{position:absolute;right:40px;top:-44px;width:16px;height:16px;background:#fff;opacity:.85;animation:smoke 2.6s steps(6) infinite}
+  @keyframes smoke{to{transform:translate(14px,-46px) scale(1.9);opacity:0}}
+  /* trees & fence */
+  .tree{position:absolute;z-index:2;width:90px;height:150px}
+  .tree .trunk{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:20px;height:58px;background:#7a4a21}
+  .tree .top{position:absolute;left:50%;top:0;transform:translateX(-50%);width:88px;height:88px;background:#3e8e4f;
+    box-shadow:-26px 26px 0 #4aa35c,26px 26px 0 #357a44,0 34px 0 #4aa35c}
+  .tree .fruit{position:absolute;width:10px;height:10px;background:#e5486c;z-index:2}
+  .fence{position:absolute;left:0;right:0;bottom:31%;height:34px;z-index:2;pointer-events:none;
+    background:repeating-linear-gradient(90deg,#a9743f 0 12px,transparent 12px 54px)}
+  .fence::before,.fence::after{content:"";position:absolute;left:0;right:0;height:8px;background:#8a5a2b}
+  .fence::before{top:6px}.fence::after{bottom:4px}
+  /* herb garden */
+  .garden{position:absolute;left:3%;bottom:4%;z-index:4;background:rgba(74,44,23,.16);padding:8px;border:3px dashed rgba(74,44,23,.45)}
+  .garden .g-title{font-size:12px;font-weight:900;letter-spacing:.2em;color:#2f5a34;background:#fff6d8;border:2px solid #7a4a21;padding:1px 8px;display:inline-block;margin-bottom:6px}
+  .plots{display:grid;grid-template-columns:repeat(3,58px);gap:7px}
+  .plot{height:58px;border:4px solid #5c3a17;background:#7a4a21;color:#fff;position:relative;padding:0;
+    background-image:repeating-linear-gradient(0deg,transparent 0 10px,rgba(0,0,0,.22) 10px 13px)}
+  .plot .sprout{font-size:27px;line-height:1;display:block;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.3));transition:transform .3s}
+  .plot .pname{font-size:11px;font-weight:800;background:rgba(0,0,0,.35);padding:0 4px}
+  .plot:hover .sprout{transform:scale(1.22) rotate(-4deg)}
+  .plot.harvested .sprout{transform:scale(.45);opacity:.75}
+  /* mailbox / cake table / sign */
+  .mailbox{position:absolute;left:31%;bottom:30%;z-index:5;background:none;border:none;padding:0;text-align:center}
+  .mailbox .box{width:52px;height:38px;background:#4a7fb5;border:4px solid #2c4f73;position:relative;margin:0 auto}
+  .mailbox .box::before{content:"";position:absolute;left:-4px;right:-4px;top:-16px;height:16px;background:#5d97cc;border:4px solid #2c4f73;border-bottom:none}
+  .mailbox .flag{position:absolute;right:-12px;top:-12px;width:6px;height:26px;background:#e5486c;animation:wave 1s steps(2) infinite}
+  @keyframes wave{50%{transform:rotate(10deg)}}
+  .mailbox .post{width:10px;height:36px;background:#7a4a21;margin:0 auto}
+  .mailbox .tag,.npc .tag{margin-top:3px;display:inline-block;background:#fff6d8;border:3px solid #7a4a21;padding:0 8px;font-size:12px;font-weight:900;white-space:nowrap}
+  .cake-table{position:absolute;right:5%;bottom:30%;z-index:5;background:none;border:none;padding:0;text-align:center}
+  .cake-table .table{width:118px;height:14px;background:#8a5a2b;border:4px solid #5c3a17;margin:0 auto;position:relative}
+  .cake-table .table::before,.cake-table .table::after{content:"";position:absolute;top:14px;width:12px;height:42px;background:#7a4a21}
+  .cake-table .table::before{left:8px}.cake-table .table::after{right:8px}
+  .mini-cake{font-size:52px;line-height:1;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.25));display:block;animation:bob 1.8s steps(3) infinite}
+  .cake-table.locked .mini-cake{filter:grayscale(.75) drop-shadow(3px 3px 0 rgba(0,0,0,.25));opacity:.75}
+  @keyframes bob{50%{transform:translateY(-6px)}}
+  /* NPCs */
+  .npc{position:absolute;z-index:6;background:none;border:none;padding:0;text-align:center;transition:transform .15s}
+  .npc:hover{transform:translateY(-4px)}
+  .npc canvas{display:block;margin:0 auto;image-rendering:pixelated;filter:drop-shadow(3px 4px 0 rgba(0,0,0,.22))}
+  .npc .bubble{position:absolute;top:-30px;left:50%;transform:translateX(-50%);background:#fff;border:3px solid #4a2c17;
+    width:30px;height:30px;line-height:24px;font-weight:900;color:#e5486c;animation:bob 1s steps(2) infinite;z-index:2}
+  .npc.done .bubble{display:none}
+  .npc .shadow{width:62%;height:12px;background:rgba(0,0,0,.22);border-radius:50%;margin:-4px auto 0}
+  .floaty{animation:floaty 2.4s ease-in-out infinite}
+  @keyframes floaty{50%{transform:translateY(-14px)}}
+  .chicken{position:absolute;z-index:5;background:none;border:none;padding:0;animation:peck 1.4s steps(2) infinite}
+  @keyframes peck{50%{transform:rotate(4deg) translateY(2px)}}
+  .petal{position:absolute;top:-16px;width:11px;height:11px;background:#ffb7c9;z-index:8;pointer-events:none;animation:fall linear infinite}
+  @keyframes fall{to{transform:translate(-90px,720px) rotate(340deg)}}
+  .firefly{position:absolute;width:6px;height:6px;background:#ffe98a;box-shadow:0 0 12px 4px rgba(255,233,138,.8);z-index:7;opacity:0;pointer-events:none}
+  .scene.night .firefly{opacity:1;animation:fly 5s ease-in-out infinite alternate}
+  @keyframes fly{to{transform:translate(46px,-58px)}}
+  /* dialogue */
+  .dialogue{
+    position:absolute;left:14px;right:14px;bottom:14px;z-index:20;display:none;gap:14px;align-items:stretch;
+    background:#fbeec4;border:5px solid #7a4a21;box-shadow:0 0 0 3px #4a2c17,inset 0 0 0 4px #fff6d8;
+    padding:14px 16px;min-height:132px;
+  }
+  .dialogue.show{display:flex}
+  .dialogue .portrait{flex:0 0 92px;background:#a8dcb0;border:4px solid #7a4a21;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+  .dialogue .portrait canvas{image-rendering:pixelated}
+  .dialogue .body{flex:1;min-width:0}
+  .dialogue .who{font-weight:900;color:#a34d12;letter-spacing:.1em;margin-bottom:5px}
+  .dialogue .text{font-size:17px;line-height:1.65;min-height:56px}
+  .dialogue .next{margin-top:8px;background:#ffb84d;border:3px solid #4a2c17;box-shadow:0 3px 0 #4a2c17;font-weight:900;padding:5px 18px}
+  .dialogue .next:active{transform:translateY(3px);box-shadow:none}
+  .dialogue .close-x{position:absolute;top:6px;right:10px;background:none;border:none;font-size:19px;font-weight:900;color:#7a4a21}
+  /* toolbar */
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .tool{flex:1;min-width:150px;background:#f7e3ae;border:4px solid #7a4a21;box-shadow:0 5px 0 #4a2c17;padding:12px 10px;font-weight:900;color:#4a2c17}
+  .tool small{display:block;font-weight:600;color:#8a5a2b;margin-top:3px;font-size:12px}
+  .tool:active{transform:translateY(4px);box-shadow:0 1px 0 #4a2c17}
+  .tool.primary{background:#ffb7c9}
+  .inventory{margin-top:12px;background:#fff6d8;border:4px solid #7a4a21;box-shadow:0 0 0 3px #4a2c17;padding:10px 14px;font-size:14px}
+  .inventory b{letter-spacing:.14em}
+  .inv-items{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+  .inv-items span{background:#f7e3ae;border:3px solid #7a4a21;padding:2px 10px;font-weight:700}
+  .inv-items .empty{color:#9a7a4d;background:none;border-style:dashed}
+  .footer{text-align:center;color:#dff3e2;margin-top:18px;font-size:13px;letter-spacing:.12em}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(35,22,10,.62);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+  .overlay.show{display:flex}
+  .modal{background:#fbeec4;border:6px solid #7a4a21;box-shadow:0 0 0 4px #4a2c17;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:22px 22px 18px;position:relative}
+  .modal h2{margin:0 0 6px;color:#a34d12;letter-spacing:.08em}
+  .modal p{line-height:1.75}
+  .modal .x{position:absolute;top:8px;right:12px;background:none;border:none;font-size:22px;font-weight:900;color:#7a4a21}
+  .letter{white-space:pre-line;background:#fffaf0;border:3px dashed #c99a55;padding:16px;line-height:1.9}
+  .bottles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+  .bottle{background:#fff6d8;border:4px solid #7a4a21;padding:12px 6px;font-weight:900;text-align:center}
+  .bottle .b-ico{font-size:34px;display:block;line-height:1.2}
+  .bottle small{display:block;color:#8a5a2b;font-weight:600;margin-top:2px}
+  .bottle.picked{background:#ffd9e4;border-color:#c23a5e;box-shadow:0 0 0 3px #ffb7c9}
+  .big-btn{width:100%;background:#ffb84d;border:4px solid #4a2c17;box-shadow:0 5px 0 #4a2c17;padding:12px;font-weight:900;font-size:17px}
+  .big-btn:active{transform:translateY(4px);box-shadow:0 1px 0 #4a2c17}
+  .big-btn:disabled{opacity:.45;cursor:not-allowed}
+  .cauldron{font-size:74px;text-align:center;line-height:1.15}
+  .cauldron.brewing{animation:shake .35s steps(2) infinite}
+  @keyframes shake{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+  .result{background:#fff6d8;border:4px solid #c23a5e;padding:14px;margin-top:14px;display:none;line-height:1.75}
+  .result.show{display:block}
+  /* cake */
+  .cake-wrap{text-align:center;padding:8px 0 2px}
+  .candles{display:flex;justify-content:center;gap:20px;margin-bottom:-6px;position:relative;z-index:2}
+  .candle{background:none;border:none;padding:0;width:34px}
+  .candle .flame{font-size:30px;display:block;line-height:1;animation:flick .5s steps(2) infinite;transform-origin:bottom center}
+  @keyframes flick{50%{transform:scale(1.18) rotate(4deg)}}
+  .candle.out .flame{opacity:.14;animation:none;filter:grayscale(1)}
+  .candle .stick{display:block;width:12px;height:44px;margin:2px auto 0;background:repeating-linear-gradient(45deg,#ff8fab 0 7px,#fff 7px 14px);border:2px solid #c23a5e}
+  .big-cake{font-size:118px;line-height:1.05;filter:drop-shadow(4px 5px 0 rgba(0,0,0,.2))}
+  .wish-input{width:100%;padding:11px;border:4px solid #7a4a21;background:#fffaf0;font:inherit;margin:10px 0}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,90px);z-index:80;background:#4a2c17;color:#fff6d8;
+    border:3px solid #f7e3ae;padding:11px 20px;font-weight:800;transition:transform .35s;max-width:92vw;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.3)}
+  .toast.show{transform:translate(-50%,0)}
+  #fx{position:fixed;inset:0;pointer-events:none;z-index:70}
+  .spark{position:fixed;width:8px;height:8px;background:#ffd94d;pointer-events:none;z-index:65;animation:spark .7s ease-out forwards}
+  @keyframes spark{to{transform:translateY(-34px) rotate(160deg) scale(.2);opacity:0}}
+  .heart-pop{position:absolute;z-index:30;font-size:26px;pointer-events:none;animation:heartUp 1.15s ease-out forwards}
+  @keyframes heartUp{to{transform:translateY(-92px) scale(1.5);opacity:0}}
+  @media (max-width:720px){
+    body{padding:8px 6px 22px}
+    .scene{min-height:600px;height:76vh}
+    .house{transform:scale(.66);transform-origin:left bottom;bottom:38%}
+    .tree{transform:scale(.72)}
+    .plots{grid-template-columns:repeat(3,48px)}
+    .plot{height:50px}.plot .sprout{font-size:22px}
+    .dialogue{left:8px;right:8px;bottom:8px;padding:11px;min-height:150px}
+    .dialogue .portrait{flex-basis:66px}
+    .dialogue .text{font-size:15.5px}
+    .mailbox{left:auto;right:3%;top:15%;bottom:auto;transform:scale(.82)}
+    .cake-table{right:1%;bottom:40%;transform:scale(.78)}
+    .garden{transform:scale(.92);transform-origin:left bottom}
+    #npcLayer .npc:nth-child(1){left:38%!important;bottom:29%!important}
+    #npcLayer .npc:nth-child(2){left:60%!important;bottom:16%!important}
+    #npcLayer .npc:nth-child(3){left:74%!important;bottom:31%!important}
+    #npcLayer .npc:nth-child(4){left:13%!important;bottom:27%!important}
+    #npcLayer .npc:nth-child(5){right:2%!important;bottom:11%!important}
+    #npcLayer .npc:nth-child(6){left:27%!important;top:17%!important}
+    .pond{width:34%}
+    .big-cake{font-size:92px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud">
+    <div class="date">🌸 春 · 生日日<small>维姐的生日小镇</small></div>
+    <div class="stats">
+      <span class="chip"><span class="heart">♥</span> 祝福星 <span id="starCount">0</span>/6</span>
+      <span class="chip">⭐ <span id="goldCount">0</span></span>
+      <button class="icon-btn" id="musicBtn" type="button">♪ 音乐：关</button>
+      <button class="icon-btn" id="nightBtn" type="button">🌙 夜晚</button>
+    </div>
+  </div>
+
+  <div class="quest">
+    <span>📜 <b>今日委托：</b>和镇上的大家聊聊天，收集 6 颗祝福星，解锁生日派对！</span>
+    <div class="bar"><div class="fill" id="questFill"></div></div>
+    <b id="questText">0 / 6</b>
+  </div>
+
+  <main class="scene" id="scene" aria-label="生日小镇场景">
+    <div class="stars" id="stars"></div>
+    <div class="sun"></div>
+    <div class="cloud" style="top:36px;animation-duration:64s"></div>
+    <div class="cloud" style="top:92px;animation-duration:92s;animation-delay:-40s;transform:scale(.7)"></div>
+    <div class="cloud" style="top:14px;animation-duration:78s;animation-delay:-18s;transform:scale(.55)"></div>
+    <div class="mountain m1"></div><div class="mountain m2"></div>
+    <div class="grass"></div><div class="path"></div><div class="pond"></div>
+    <div class="fence"></div>
+
+    <div class="house" aria-hidden="true">
+      <div class="chimney"></div><div class="smoke"></div>
+      <div class="roof"></div>
+      <div class="sign"><span class="cross">✚</span> 维姐药房</div>
+      <div class="walls"><div class="win l"></div><div class="win r"></div><div class="door"></div></div>
+    </div>
+
+    <div class="tree" style="right:16%;bottom:36%" aria-hidden="true">
+      <div class="trunk"></div><div class="top"></div>
+      <span class="fruit" style="left:18px;top:26px"></span><span class="fruit" style="left:56px;top:44px"></span><span class="fruit" style="left:34px;top:62px"></span>
+    </div>
+    <div class="tree" style="left:36%;bottom:40%;transform:scale(.72)" aria-hidden="true">
+      <div class="trunk"></div><div class="top"></div>
+    </div>
+
+    <button class="mailbox" id="mailboxBtn" type="button" aria-label="打开邮箱">
+      <span class="box"><span class="flag"></span></span><span class="post"></span><br><span class="tag">✉ 邮箱</span>
+    </button>
+
+    <button class="cake-table locked" id="cakeBtn" type="button" aria-label="生日蛋糕">
+      <span class="mini-cake">🎂</span><span class="table"></span><br><span class="tag" id="cakeTag">🔒 生日派对</span>
+    </button>
+
+    <div class="garden">
+      <span class="g-title">🌿 药草园 · 点一点采摘</span>
+      <div class="plots" id="plots"></div>
+    </div>
+
+    <div id="npcLayer"></div>
+    <button class="chicken" id="chickenBtn" type="button" style="right:24%;bottom:22%" aria-label="小鸡"></button>
+
+    <div class="dialogue" id="dialogue" role="dialog" aria-live="polite">
+      <button class="close-x" id="dlgClose" type="button" aria-label="关闭对话">✕</button>
+      <div class="portrait" id="dlgPortrait"></div>
+      <div class="body">
+        <div class="who" id="dlgWho">？？？</div>
+        <div class="text" id="dlgText"></div>
+        <button class="next" id="dlgNext" type="button">继续 ▼</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="toolbar">
+    <button class="tool primary" id="potionBtn" type="button">🧪 调配生日药水<small>选 3 种材料，看看会调出什么</small></button>
+    <button class="tool" id="letterBtn" type="button">💌 读一封信<small>邮箱里好像有东西在闪</small></button>
+    <button class="tool" id="posterBtn" type="button">🖼 保存生日海报<small>生成一张图，可以发朋友圈</small></button>
+  </div>
+
+  <div class="inventory">
+    <b>🎒 背包</b>
+    <div class="inv-items" id="invItems"><span class="empty">还是空的——去和大家聊聊天、采采药草吧</span></div>
+  </div>
+
+  <p class="footer">— 给最会照顾人的维姐 · 生日快乐，婶婶 —</p>
+</div>
+
+<!-- letter modal -->
+<div class="overlay" id="letterOverlay">
+  <div class="modal">
+    <button class="x" data-close type="button">✕</button>
+    <h2>💌 一封寄到小镇的信</h2>
+    <div class="letter">亲爱的维姐（婶婶）：
+
+生日快乐！
+
+你白天是药房里最靠谱的药剂师，剂量、用法、注意事项，一样都不会错；回到家，又是两个宝宝最爱的妈妈，哄睡、陪玩、收拾残局，样样都拿手。
+
+你好像总是在照顾别人。今天想把这句话郑重地说给你听：也请记得照顾照顾你自己。累了就休息，想买的花就买，想吃的蛋糕就吃——你值得被好好宠爱，不只是今天。
+
+愿新的一岁：夜里睡得香，宝宝们乖乖长大，工作顺顺利利，钱包鼓鼓，心情甜甜。愿你被爱包围，愿所有好运都排着队来找你。
+
+生日快乐，维姐！🎂
+
+—— 爱你的嘉雯</div>
+    <p style="text-align:center"><button class="big-btn" data-close type="button">收好这封信 ♥</button></p>
+  </div>
+</div>
+
+<!-- potion modal -->
+<div class="overlay" id="potionOverlay">
+  <div class="modal">
+    <button class="x" data-close type="button">✕</button>
+    <h2>🧪 维姐的生日药水</h2>
+    <p>药剂师的生日，当然要调一瓶专属药水。选 <b>3 种</b>材料放进坩埚——不同的搭配，会调出不同的祝福。</p>
+    <div class="cauldron" id="cauldron">🫕</div>
+    <div class="bottles" id="bottles"></div>
+    <button class="big-btn" id="brewBtn" type="button" disabled>开始调配（已选 0/3）</button>
+    <div class="result" id="potionResult"></div>
+  </div>
+</div>
+
+<!-- cake modal -->
+<div class="overlay" id="cakeOverlay">
+  <div class="modal">
+    <button class="x" data-close type="button">✕</button>
+    <h2 style="text-align:center">🎉 生日派对开始啦！</h2>
+    <p style="text-align:center">大家都到齐了。维姐，先写下一个愿望，再一根一根点灭蜡烛吧。</p>
+    <input class="wish-input" id="wishInput" maxlength="40" placeholder="✨ 在这里写下今年的愿望（只有星星看得见）">
+    <div class="cake-wrap">
+      <div class="candles" id="candles"></div>
+      <div class="big-cake">🎂</div>
+    </div>
+    <div class="result" id="cakeResult"></div>
+    <p><button class="big-btn" id="relightBtn" type="button" style="display:none">🕯 再吹一次</button></p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<canvas id="fx"></canvas>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+/* ============ pixel sprites (original, drawn in code) ============ */
+const PAL={K:"#3a2413",S:"#ffd9b3",H:"#6b4226",h:"#8a5a33",E:"#2b2b2b",P:"#ff9eb5",
+  W:"#ffffff",T:"#2e9e8b",t:"#1f7a68",R:"#e5486c",B:"#4a7fb5",b:"#33587e",Y:"#ffd94d",
+  G:"#57a85e",g:"#357a44",O:"#ff9d2e",L:"#c9a7eb",C:"#f4e3c2",N:"#5c3a17",D:"#7ecbe8"};
+const SPRITES={
+aunt:[
+"......KKKK......",
+".....KHHHHK.....",
+"....KHHHHHHK....",
+"....HHSSSSHH....",
+"....HSESSESH....",
+"....HSSPPSSH....",
+".....SSSSSS.....",
+"...WWTTTTTTWW...",
+"..WWTTTTTTTTWW..",
+"..SWWTTYYTTWWS..",
+"..SWWTTTTTTWWS..",
+"...WWTTTTTTWW...",
+"...WWTTTTTTWW...",
+"....RRRRRRRR....",
+"....RRRRRRRR....",
+"....SSS..SSS....",
+"....KKK..KKK...."],
+baby1:[
+"......KKKK......",
+".....KYYYYK.....",
+"....KSSSSSSK....",
+"....SESSES S....".replace(" ","S"),
+"....SSPPPPSS....",
+".....SSSSSS.....",
+"...PPPPPPPPPP...",
+"..SPPPPPPPPPPS..",
+"..SPPPYYYYPPPS..",
+"...PPPPPPPPPP...",
+"....PPPPPPPP....",
+"....SSS..SSS....",
+"....WWW..WWW...."],
+baby2:[
+"......KKKK......",
+".....KDDDDK.....",
+"....KSSSSSSK....",
+"....SESSESSS....",
+"....SSPPPPSS....",
+".....SSSSSS.....",
+"...DDDDDDDDDD...",
+"..SDDDDDDDDDDS..",
+"..SDDDYYYYDDDS..",
+"...DDDDDDDDDD...",
+"....DDDDDDDD....",
+"....SSS..SSS....",
+"....WWW..WWW...."],
+wenn:[
+".....KKKKKK.....",
+"....KHHHHHHK....",
+"...KHHHHHHHHK...",
+"...HHSSSSSSHH...",
+"...HHESSESHH....".slice(0,16),
+"...HHSSPPSSHH...",
+"...HHSSSSSSHH...",
+"...H.RRRRRR.H...",
+"...HRRRRRRRRH...",
+"...SRRYYYYRRS...",
+"....BBBBBBBB....",
+"....BBB..BBB....",
+"....BBB..BBB....",
+"....BBB..BBB....",
+"....KKK..KKK...."],
+cat:[
+"..KK........KK..",
+".KOOK......KOOK.",
+".KOOOKKKKKKOOOK.",
+".KOOOOOOOOOOOOK.",
+".KOEOOOOOOOEOOK.",
+".KOOOOOPPOOOOOK.",
+"..KOOOOOOOOOOK..",
+"...KKKKKKKKKK...",
+"....OOOOOOOO....",
+"...OOOOOOOOOO...",
+"...OOOWWWWOOO...",
+"...OOO....OOO..."],
+sprite:[
+".......GG.......",
+"......KGGK......",
+".....KGGGGK.....",
+"....KKKKKKKK....",
+"...KGGGGGGGGK...",
+"..KGGGGGGGGGGK..",
+"..KGEEGGGEE GGK.".replace(" ","G"),
+"..KGGGGPPGGGGK..",
+"..KGGGGGGGGGGK..",
+"...KGGGGGGGGK...",
+"....KKKKKKKK....",
+".....KK..KK....."],
+chicken:[
+".....RRR........",
+"....KWWWK.......",
+"...KWWWEWK.O....",
+"...KWWWWKKO.....",
+"..KWWWWWWK......",
+".KWWWWWWWWK.....",
+"KWWWWWWWWWWK....",
+".KWWWWWWWWK.....",
+"..KKKKKKKK......",
+"....O..O........"]
+};
+function drawSprite(map,px){
+  const h=map.length,w=Math.max(...map.map(r=>r.length));
+  const c=document.createElement("canvas");c.width=w;c.height=h;
+  c.style.width=(w*px)+"px";c.style.height=(h*px)+"px";
+  const ctx=c.getContext("2d");
+  map.forEach((row,y)=>{[...row].forEach((ch,x)=>{if(PAL[ch]){ctx.fillStyle=PAL[ch];ctx.fillRect(x,y,1,1);}});});
+  return c;
+}
+
+/* ============ state ============ */
+const state={stars:new Set(),gold:0,inv:[],herbs:new Set(),chicken:0,brewed:0};
+function addInv(item){
+  if(!state.inv.includes(item))state.inv.push(item);
+  $("#invItems").innerHTML=state.inv.map(i=>"<span>"+i+"</span>").join("");
+}
+let toastTimer;
+function toast(msg){
+  const t=$("#toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),3200);
+}
+
+/* ============ sound (WebAudio, no files) ============ */
+let AC=null,musicOn=false,musicTimer=null,noteIdx=0;
+function audio(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();return AC;}
+function tone(freq,dur=.16,type="triangle",vol=.12,when=0){
+  try{const ac=audio(),o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;
+  o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,t);
+  g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02);}catch(e){}
+}
+const pop=()=>tone(660,.09,"square",.05);
+const chime=()=>{[784,988,1175,1568].forEach((f,i)=>tone(f,.28,"triangle",.1,i*.09));};
+const MELODY=[523,587,659,784,659,587,523,587,659,659,587,523,440,523,587,659,784,880,784,659,587,659,523,0];
+$("#musicBtn").addEventListener("click",e=>{
+  musicOn=!musicOn;e.currentTarget.textContent=musicOn?"♪ 音乐：开":"♪ 音乐：关";
+  if(musicOn){audio();musicTimer=setInterval(()=>{const f=MELODY[noteIdx++%MELODY.length];if(f)tone(f,.34,"triangle",.07);if(noteIdx%4===0)tone(262,.5,"sine",.05);},330);}
+  else clearInterval(musicTimer);
+});
+$("#nightBtn").addEventListener("click",e=>{
+  const sc=$("#scene"),night=sc.classList.toggle("night");
+  e.currentTarget.textContent=night?"☀ 白天":"🌙 夜晚";pop();
+  if(night)toast("🌙 小镇的夜晚亮起了灯，萤火虫出来啦——生日愿望在晚上许更灵哦");
+});
+
+/* ============ NPCs & dialogue ============ */
+const NPCS=[
+{id:"aunt",name:"维姐 · 药剂师（婶婶）",sprite:"aunt",px:6,style:"left:44%;bottom:24%",item:"💊 万能快乐药丸",
+ lines:["哎呀，今天药房门口怎么这么热闹？原来大家都来给我过生日啦。",
+        "平时我给别人配药、讲用法，今天轮到我收礼物啦，心里甜滋滋的。",
+        "谢谢你们记得我。新的一岁，我也要对自己好一点——先从吃块大蛋糕开始！🎂"]},
+{id:"baby1",name:"大宝",sprite:"baby1",px:5,style:"left:57%;bottom:15%",item:"🍼 大宝的抱抱",
+ lines:["妈妈！妈妈！今天是妈妈的生日！",
+        "我画了一朵花送给妈妈，妈妈是全世界最好的妈妈！",
+        "妈妈要多笑笑，我和弟弟妹妹都最喜欢妈妈笑啦！"]},
+{id:"baby2",name:"小宝",sprite:"baby2",px:5,style:"left:66%;bottom:26%",item:"🧸 小宝的口水吻",
+ lines:["咿咿呀呀……（翻译：妈妈生日快乐！）",
+        "（小宝伸出小手，要妈妈抱抱，还附赠一个软乎乎的脸颊吻）",
+        "（小宝拍着小手，笑得眼睛弯成了月牙——这是他能给的最好的礼物）"]},
+{id:"wenn",name:"嘉雯 · 侄女",sprite:"wenn",px:6,style:"left:32%;bottom:14%",item:"💌 嘉雯的祝福信",
+ lines:["维姐生日快乐！这座小镇是我专门为你搭的，惊喜还在后面呢。",
+        "你照顾了那么多人，今天换我们来照顾你——蛋糕、祝福、好运，统统安排上。",
+        "去点点药草园、调瓶药水、看看邮箱，集齐 6 颗祝福星，派对就开始啦！"]},
+{id:"cat",name:"药房小猫 · 丸子",sprite:"cat",px:5,style:"right:13%;bottom:13%",item:"🐾 猫爪印一枚",
+ lines:["喵呜~（翻译：维姐每次值夜班回来，都会给我留小鱼干。）",
+        "喵喵喵！（翻译：今天我把最喜欢的毛线球借你玩，生日快乐！）",
+        "呼噜呼噜……（丸子蹭了蹭维姐的裤脚，心满意足地眯起了眼睛）"]},
+{id:"sprite",name:"星星精灵",sprite:"sprite",px:5,style:"left:22%;top:26%",item:"✨ 一颗幸运星",floaty:true,
+ lines:["叮铃铃~ 我是住在药草园里的星星精灵，专程来送祝福的！",
+        "维姐配的药治好了很多人的小毛病，今天我把好运装进口袋送给你。",
+        "愿你新的一岁：睡得香、吃得甜、笑得多，烦恼统统绕道走！✨"]}
+];
+const npcLayer=$("#npcLayer");
+NPCS.forEach(n=>{
+  const b=document.createElement("button");
+  b.className="npc"+(n.floaty?" floaty":"");b.type="button";
+  b.style.cssText=n.style;b.setAttribute("aria-label","和"+n.name+"聊天");
+  b.innerHTML='<span class="bubble">!</span>';
+  b.appendChild(drawSprite(SPRITES[n.sprite],n.px));
+  const sh=document.createElement("div");sh.className="shadow";b.appendChild(sh);
+  const tag=document.createElement("span");tag.className="tag";tag.textContent=n.name.split(" · ")[0];b.appendChild(tag);
+  b.addEventListener("click",()=>talk(n,b));
+  npcLayer.appendChild(b);
+});
+$("#chickenBtn").appendChild(drawSprite(SPRITES.chicken,4));
+
+let dlgLines=[],dlgIdx=0,dlgNpc=null,typeTimer=null;
+function typeText(text){
+  clearInterval(typeTimer);const el=$("#dlgText");el.textContent="";let i=0;
+  typeTimer=setInterval(()=>{el.textContent=text.slice(0,++i);if(i%3===0)tone(880,.03,"square",.015);
+    if(i>=text.length)clearInterval(typeTimer);},34);
+  el.onclick=()=>{clearInterval(typeTimer);el.textContent=text;};
+}
+function talk(npc,btn){
+  pop();dlgNpc=npc;dlgLines=npc.lines;dlgIdx=0;
+  $("#dlgWho").textContent=npc.name;
+  const port=$("#dlgPortrait");port.innerHTML="";port.appendChild(drawSprite(SPRITES[npc.sprite],6));
+  $("#dialogue").classList.add("show");
+  $("#dlgNext").textContent="继续 ▼";
+  typeText(dlgLines[0]);
+  if(!state.stars.has(npc.id)){
+    state.stars.add(npc.id);btn.classList.add("done");
+    state.gold+=100;addInv(npc.item);updateQuest();chime();heartBurst(btn);
+    setTimeout(()=>toast("⭐ 得到祝福星！背包里多了「"+npc.item+"」"),650);
+  }
+}
+$("#dlgNext").addEventListener("click",()=>{
+  pop();
+  if(dlgIdx<dlgLines.length-1){dlgIdx++;typeText(dlgLines[dlgIdx]);
+    if(dlgIdx===dlgLines.length-1)$("#dlgNext").textContent="聊完啦 ♥";}
+  else{$("#dialogue").classList.remove("show");
+    if(state.stars.size===6)setTimeout(openCake,500);}
+});
+$("#dlgClose").addEventListener("click",()=>$("#dialogue").classList.remove("show"));
+function updateQuest(){
+  const n=state.stars.size;
+  $("#starCount").textContent=n;$("#goldCount").textContent=state.gold;
+  $("#questFill").style.width=(n/6*100)+"%";$("#questText").textContent=n+" / 6";
+  if(n===6){
+    $("#cakeBtn").classList.remove("locked");$("#cakeTag").textContent="🎉 生日派对";
+    toast("🎉 6 颗祝福星集齐啦！生日派对解锁，点蛋糕吹蜡烛吧！");
+  }
+}
+function heartBurst(el){
+  const scene=$("#scene"),r=el.getBoundingClientRect(),sr=scene.getBoundingClientRect();
+  ["♥","💗","✨","⭐","♥"].forEach((h,i)=>{
+    const s=document.createElement("span");s.className="heart-pop";s.textContent=h;
+    s.style.left=(r.left-sr.left+r.width/2-12+(i-2)*22)+"px";
+    s.style.top=(r.top-sr.top-6)+"px";s.style.animationDelay=(i*.09)+"s";
+    scene.appendChild(s);setTimeout(()=>s.remove(),1600);
+  });
+}
+
+/* chicken easter egg */
+$("#chickenBtn").addEventListener("click",e=>{
+  pop();state.chicken++;heartBurst(e.currentTarget);
+  const lines=["咯咯哒！（小鸡说：维姐生日快乐！）","咯咯……（小鸡在找虫子，顺便祝维姐好运连连）",
+    "咯咯咯！（小鸡跳起了生日舞）","咯——（小鸡好像要下蛋了……）"];
+  if(state.chicken===5){addInv("🥚 金蛋一颗");state.gold+=200;updateQuest();chime();
+    toast("🥚 哇！小鸡下了一颗金蛋！好运 +200，这是给维姐的生日彩蛋");}
+  else toast(lines[Math.min(state.chicken-1,3)]);
+});
+
+/* ============ herb garden ============ */
+const HERBS=[
+ {name:"薄荷",ico:"🌿",note:"清清凉凉，像维姐让人安心的声音"},
+ {name:"薰衣草",ico:"🪻",note:"助眠安神，愿维姐夜夜好梦"},
+ {name:"洋甘菊",ico:"🌼",note:"温柔治愈，像妈妈的怀抱"},
+ {name:"向日葵",ico:"🌻",note:"向阳而生，愿维姐笑容常开"},
+ {name:"玫瑰",ico:"🌹",note:"被爱包围，愿维姐永远是小公主"},
+ {name:"星星果",ico:"⭐",note:"小镇特产，吃了会走好运"}];
+const plotsEl=$("#plots");
+HERBS.forEach(h=>{
+  const b=document.createElement("button");b.className="plot";b.type="button";
+  b.setAttribute("aria-label","采摘"+h.name);
+  b.innerHTML='<span class="sprout">'+h.ico+'</span><span class="pname">'+h.name+"</span>";
+  b.addEventListener("click",()=>{
+    if(b.classList.contains("harvested")){toast("🌱 "+h.name+"还在努力生长中，等它一下下~");return;}
+    pop();b.classList.add("harvested");heartBurst(b);
+    if(!state.herbs.has(h.name)){state.herbs.add(h.name);addInv(h.ico+" "+h.name);
+      toast("采到「"+h.name+"」——"+h.note);
+      if(state.herbs.size===6){state.gold+=150;updateQuest();chime();
+        setTimeout(()=>toast("🏆 成就达成：药草园全收集！去调一瓶生日药水吧"),700);}
+    }else toast("又采到一份「"+h.name+"」，维姐的药草园大丰收！");
+    setTimeout(()=>b.classList.remove("harvested"),4200);
+  });
+  plotsEl.appendChild(b);
+});
+
+/* ============ modals ============ */
+function openModal(id){$(id).classList.add("show");}
+$$("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest(".overlay").classList.remove("show")));
+$$(".overlay").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)o.classList.remove("show");}));
+$("#mailboxBtn").addEventListener("click",()=>{pop();openModal("#letterOverlay");});
+$("#letterBtn").addEventListener("click",()=>{pop();openModal("#letterOverlay");});
+
+/* ============ potion brewing ============ */
+const picked=new Set();
+const bottlesEl=$("#bottles");
+HERBS.forEach(h=>{
+  const b=document.createElement("button");b.className="bottle";b.type="button";
+  b.innerHTML='<span class="b-ico">'+h.ico+"</span>"+h.name+"<small>"+h.note.split("，")[0]+"</small>";
+  b.addEventListener("click",()=>{
+    pop();
+    if(picked.has(h.name)){picked.delete(h.name);b.classList.remove("picked");}
+    else if(picked.size<3){picked.add(h.name);b.classList.add("picked");}
+    else{toast("坩埚只能放 3 种材料哦，先取消一种吧");return;}
+    const bb=$("#brewBtn");bb.disabled=picked.size!==3;
+    bb.textContent=picked.size===3?"✨ 开始调配！":"开始调配（已选 "+picked.size+"/3）";
+  });
+  bottlesEl.appendChild(b);
+});
+$("#potionBtn").addEventListener("click",()=>{pop();openModal("#potionOverlay");});
+const RECIPES=[
+ {need:["薰衣草","洋甘菊"],name:"🌙 好眠药水",text:"专治带娃后的睡不踏实。喝下它，愿维姐夜夜一觉到天亮，梦里都是花香和宝宝的笑声。"},
+ {need:["薄荷","星星果"],name:"🍀 好运清醒剂",text:"清凉提神，好运加倍。愿维姐新的一岁思路清清爽爽，好事一件接一件。"},
+ {need:["玫瑰","向日葵"],name:"💗 被爱包围药水",text:"甜度超标，药效持久。愿维姐走到哪里都被爱包围，永远有人把她放在心尖上。"},
+ {need:["薄荷","洋甘菊"],name:"🍵 安心茶",text:"像维姐给病人讲用法时那样让人安心。愿维姐自己也总能被温柔以待。"}];
+$("#brewBtn").addEventListener("click",()=>{
+  const cauldron=$("#cauldron"),res=$("#potionResult");
+  cauldron.classList.add("brewing");cauldron.textContent="🫧";res.classList.remove("show");
+  [392,494,587,784].forEach((f,i)=>tone(f,.3,"triangle",.1,i*.22));
+  setTimeout(()=>{
+    cauldron.classList.remove("brewing");cauldron.textContent="🧪";chime();confetti(70);
+    const r=RECIPES.find(r=>r.need.every(n=>picked.has(n)))||
+      {name:"✨ 万能快乐药水",text:"这配方连药剂师维姐都没见过！功效：快乐翻倍、烦恼清零、好运常伴。愿维姐新的一岁，所愿皆所得。"};
+    state.brewed++;
+    res.innerHTML="<b>调配成功："+r.name+"</b><br>"+r.text+
+      "<br><small>配方："+[...picked].join(" + ")+" · 有效期：永远 · 用法：每天开心服用</small>";
+    res.classList.add("show");addInv(r.name);
+    if(state.brewed===3)toast("🏆 成就达成：调药小能手！维姐的衣钵有人继承啦");
+  },1100);
+});
+
+/* ============ cake finale ============ */
+const candlesEl=$("#candles");let litCount=5;
+function buildCandles(){
+  candlesEl.innerHTML="";litCount=5;
+  $("#cakeResult").classList.remove("show");$("#relightBtn").style.display="none";
+  for(let i=0;i<5;i++){
+    const c=document.createElement("button");c.className="candle";c.type="button";
+    c.setAttribute("aria-label","吹灭蜡烛");
+    c.innerHTML='<span class="flame">🔥</span><span class="stick"></span>';
+    c.addEventListener("click",()=>{
+      if(c.classList.contains("out"))return;
+      c.classList.add("out");tone(520,.18,"sine",.08);litCount--;
+      if(litCount===0)finale();
+      else toast("呼——还剩 "+litCount+" 根，愿望马上就要实现啦");
+    });
+    candlesEl.appendChild(c);
+  }
+}
+function openCake(){
+  if(state.stars.size<6){toast("🔒 还差 "+(6-state.stars.size)+" 颗祝福星——先去和镇上的大家聊聊天吧");return;}
+  pop();buildCandles();openModal("#cakeOverlay");
+}
+$("#cakeBtn").addEventListener("click",openCake);
+$("#relightBtn").addEventListener("click",buildCandles);
+function finale(){
+  chime();confetti(220);fireworks();
+  const wish=$("#wishInput").value.trim();
+  const res=$("#cakeResult");
+  res.innerHTML="<b>🎉 蜡烛全灭啦，愿望被星星收走啦！</b><br>"+
+    (wish?"维姐的愿望「"+wish.replace(/</g,"&lt;")+"」已经登记在小镇的星星账本上，今年一定实现！<br>":"")+
+    "生日快乐，维姐！愿你新的一岁：被爱、被宠、被好运追着跑。两个宝宝健康长大，你也永远年轻漂亮、开开心心。🎂💗"+
+    "<br><small>—— 全镇居民 & 嘉雯 敬上</small>";
+  res.classList.add("show");$("#relightBtn").style.display="block";
+  addInv("🎂 生日蛋糕一块");
+}
+
+/* ============ confetti & fireworks ============ */
+const fx=$("#fx"),fctx=fx.getContext("2d");let parts=[],fxRunning=false;
+function sizeFx(){fx.width=innerWidth;fx.height=innerHeight;}
+addEventListener("resize",sizeFx);sizeFx();
+const COLORS=["#ff8fab","#ffd94d","#8fd0a8","#7ecbe8","#c9a7eb","#ffb84d"];
+function confetti(n){
+  for(let i=0;i<n;i++)parts.push({x:Math.random()*fx.width,y:-20-Math.random()*fx.height*.4,
+    vx:(Math.random()-.5)*2.4,vy:2+Math.random()*3.4,s:6+Math.random()*7,
+    c:COLORS[i%COLORS.length],r:Math.random()*Math.PI,vr:(Math.random()-.5)*.24,g:.045,life:340});
+  runFx();
+}
+function fireworks(){
+  let shots=0;
+  const iv=setInterval(()=>{
+    const cx=fx.width*(.18+Math.random()*.64),cy=fx.height*(.16+Math.random()*.34),col=COLORS[shots%COLORS.length];
+    for(let i=0;i<46;i++){const a=i/46*Math.PI*2,sp=2.2+Math.random()*3.4;
+      parts.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,s:5,c:col,r:0,vr:0,g:.05,life:95});}
+    tone(180,.4,"sine",.06);runFx();
+    if(++shots>=6)clearInterval(iv);
+  },520);
+}
+function runFx(){
+  if(fxRunning)return;fxRunning=true;
+  (function frame(){
+    fctx.clearRect(0,0,fx.width,fx.height);
+    parts=parts.filter(p=>p.life-->0&&p.y<fx.height+30);
+    parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.r+=p.vr;
+      fctx.save();fctx.translate(p.x,p.y);fctx.rotate(p.r);
+      fctx.fillStyle=p.c;fctx.globalAlpha=Math.min(1,p.life/40);
+      fctx.fillRect(-p.s/2,-p.s/2,p.s,p.s*.62);fctx.restore();});
+    if(parts.length)requestAnimationFrame(frame);
+    else{fxRunning=false;fctx.clearRect(0,0,fx.width,fx.height);}
+  })();
+}
+
+/* ============ ambience: stars, petals, fireflies, sparkle trail ============ */
+const starsEl=$("#stars");
+for(let i=0;i<70;i++){const s=document.createElement("i");
+  s.style.left=Math.random()*100+"%";s.style.top=Math.random()*100+"%";
+  s.style.animationDelay=(Math.random()*1.6)+"s";starsEl.appendChild(s);}
+const scene=$("#scene");
+for(let i=0;i<16;i++){const p=document.createElement("span");p.className="petal";
+  p.style.left=Math.random()*100+"%";p.style.animationDuration=(7+Math.random()*7)+"s";
+  p.style.animationDelay=(-Math.random()*10)+"s";p.style.opacity=.55+Math.random()*.45;
+  if(i%3===0)p.style.background="#ffd9e4";scene.appendChild(p);}
+for(let i=0;i<14;i++){const f=document.createElement("span");f.className="firefly";
+  f.style.left=(8+Math.random()*84)+"%";f.style.top=(46+Math.random()*44)+"%";
+  f.style.animationDelay=(Math.random()*4)+"s";scene.appendChild(f);}
+let lastSpark=0;
+addEventListener("pointermove",e=>{
+  const now=Date.now();if(now-lastSpark<90)return;lastSpark=now;
+  const s=document.createElement("span");s.className="spark";s.textContent="";
+  s.style.left=e.clientX+"px";s.style.top=e.clientY+"px";
+  s.style.background=COLORS[Math.floor(Math.random()*COLORS.length)];
+  document.body.appendChild(s);setTimeout(()=>s.remove(),720);
+});
+
+/* ============ poster download ============ */
+$("#posterBtn").addEventListener("click",()=>{
+  pop();
+  const c=document.createElement("canvas");c.width=900;c.height=1200;
+  const x=c.getContext("2d");
+  const grad=x.createLinearGradient(0,0,0,1200);
+  grad.addColorStop(0,"#7ecbe8");grad.addColorStop(.55,"#a8dcb0");grad.addColorStop(1,"#57a85e");
+  x.fillStyle=grad;x.fillRect(0,0,900,1200);
+  x.fillStyle="#ffd94d";x.fillRect(720,90,90,90);
+  x.fillStyle="#ffffff";
+  [[120,120],[420,80],[240,210]].forEach(([cx,cy])=>{x.fillRect(cx,cy,170,42);x.fillRect(cx+34,cy-30,92,34);});
+  x.fillStyle="#fbeec4";x.strokeStyle="#7a4a21";x.lineWidth=10;
+  x.fillRect(70,330,760,620);x.strokeRect(70,330,760,620);
+  x.textAlign="center";x.fillStyle="#a34d12";
+  x.font="900 84px 'PingFang SC','Microsoft YaHei',sans-serif";
+  x.fillText("维姐生日快乐",450,480);
+  x.font="700 40px 'PingFang SC','Microsoft YaHei',sans-serif";x.fillStyle="#4a2c17";
+  ["白天是最靠谱的药剂师","回家是两个宝宝最好的妈妈","愿新的一岁被爱包围","睡得香 · 吃得甜 · 笑得多"].forEach((t,i)=>x.fillText(t,450,580+i*72));
+  x.font="110px sans-serif";x.fillText("🎂",450,1090);
+  x.font="700 34px 'PingFang SC','Microsoft YaHei',sans-serif";x.fillStyle="#23402e";
+  x.fillText("—— 爱你的嘉雯",450,1150);
+  const a=document.createElement("a");a.download="维姐生日快乐.png";a.href=c.toDataURL("image/png");a.click();
+  toast("🖼 海报生成好啦，可以保存下来发给维姐");
+});
+
+/* welcome */
+setTimeout(()=>toast("🌸 欢迎来到维姐的生日小镇！点一点头上有「!」的大家吧"),600);
+</script>
+</body>
+</html>
